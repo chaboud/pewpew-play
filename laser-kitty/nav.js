@@ -11,6 +11,8 @@ const LINKS = [
   ['Engine preview', 'engine.html'],
   ['Credits', 'credits.html'],
 ];
+// inside the native shells the workshop pages are not in the app
+const IN_APP = !!globalThis.Capacitor?.isNativePlatform?.();
 export function mountNav({ left = '10px', right = null, top = null } = {}) {
   const style = document.createElement('style');
   style.textContent = `
@@ -31,7 +33,7 @@ export function mountNav({ left = '10px', right = null, top = null } = {}) {
   const ov = document.createElement('div');
   ov.id = 'nav-ov';
   const here = location.pathname.split('/').pop() || 'index.html';
-  ov.innerHTML = LINKS.map(([n, h]) => `<a href="${h}" class="${h === here ? 'cur' : ''}">${n}</a>`).join('') +
+  ov.innerHTML = LINKS.filter(([, h]) => !IN_APP || (h !== 'catlab.html' && h !== 'engine.html')).map(([n, h]) => `<a href="${h}" class="${h === here ? 'cur' : ''}">${n}</a>`).join('') +
     '<button id="nav-close">Back</button>';
   document.body.appendChild(btn);
   document.body.appendChild(ov);

@@ -22,9 +22,16 @@ import { clone as skClone } from './vendor/SkeletonUtils.js';
 const MODEL_URL = './assets/cat/toon_cat_free.glb';
 // The Sketchfab FBX wrapper leaves the rig ~365 raw units tall (cm-ish
 // scale baked into the node tree, lab-measured); game cats stand ~0.35m
-// to the ear tips with paws at group-local -0.19 (v1 blob ground).
+// to the ear tips.
 const SCALE = 0.00095;
-const GROUND_Y = -0.19;
+// The floor, under the group's origin. The game puts the group at the
+// middle of the sim's capsule, which is 0.48 tall: its bottom, where the
+// paws are, is 0.24 down. (This was -0.19, "the v1 blob's ground", from
+// the day the rig went in, and every rigged cat stood 5 cm over the floor
+// with its shadow under it: seen side-on at floor level, 2026-12-11.)
+const GROUND_Y = -0.24;
+// the middle of the body over the paws: what a cat in the air turns about
+const BODY_MID = 0.19;
 // Rig forward matches the game's +z at yaw 0 — no flip. (The first guess
 // was PI; the founder's phone caught every cat moonwalking mid-pounce.)
 const YAW_OFFSET = 0;
@@ -39,7 +46,7 @@ let gltfPromise = null;
 // texture — the shipped map is orange, and multiplication only darkens,
 // so hue moves to the vertex colors while the map keeps eyes and ear
 // shading. Zero per-frame cost; geometry+material cached per coat.
-export const COAT_NAMES = ['orange tabby', 'grey tabby', 'siamese', 'tuxedo', 'white', 'tortie', 'black', 'grey', 'ragdoll', 'calico', 'cream'];
+export const COAT_NAMES = ['orange tabby', 'grey tabby', 'siamese', 'tuxedo', 'white', 'tortie', 'black', 'grey', 'ragdoll', 'calico', 'cream', 'patched white'];
 const coatGeoCache = new Map();
 const coatMatCache = new Map();
 let grayMap = null;
@@ -119,6 +126,16 @@ function coatColor(c, nx, ny, nz, x, y, z) {
     const col = pc > 0.66 ? [0.88, 0.5, 0.2] : pc < 0.3 ? [0.15, 0.13, 0.13] : [0.97, 0.95, 0.9];
     return mix3(col, [0.97, 0.95, 0.9], Math.max(paw, bib, lowFace) * 0.9);
   }
+  if (c === 11) {
+    // patched white (the kitten's): white, with three big soft patches —
+    // a ginger cap over one ear and eye, a charcoal saddle, a ginger tail.
+    // Placed, not hashed: a kitten at phone size is a dozen pixels, and
+    // noise at that size reads as dirt
+    const cap = smooth01((ny - 0.66) / 0.07) * smooth01((nx + 0.12) / 0.2) * smooth01((nz - 0.62) / 0.08);
+    const saddle = smooth01((ny - 0.4) / 0.07) * smooth01((0.15 - Math.abs(nz - 0.4 - nx * 0.05)) / 0.05) * (1 - face);
+    const white = mix3([0.98, 0.97, 0.94], [0.93, 0.9, 0.85], n * 0.25);
+    return mix3(mix3(white, [0.24, 0.23, 0.26], saddle), [0.92, 0.56, 0.24], Math.max(cap, tail));
+  }
   // cream: pale apricot with a faint warm mottle, lighter bib and paws
   return mix3(mix3([0.93, 0.8, 0.62], [0.86, 0.7, 0.5], n * 0.35), [0.97, 0.93, 0.85], Math.max(paw, bib) * 0.6);
 }
@@ -187,6 +204,39 @@ function coatMaterial(srcMat, c) {
   return m;
 }
 
+// --- kinds (founder: "each cat type has some various characteristics") ---
+// What a kind of cat looks like. A kind has to be told from the others at
+// phone size, and by shape before colour: hue is lost on a colour-blind
+// player and flattened by the drawn looks (sketch, ink). So each kind owns
+// a silhouette — v7 has a build for each; the one-body models (v2, v3-v6)
+// are scaled and re-proportioned at the bones, as far as that carries —
+// and a coat no other kind wears. Within a kind, cats differ by ordinal.
+//   coats: COAT_NAMES indices, dealt by ordinal · blob: v1's [fur, dark] hex
+//   build: v7's body · size: the kind's size against a house cat's (the
+//   sim's collider scale replaces it when the sim has one)
+//   wide / wide7: the drawn scale (x, y, z) on a one-body model / on v7
+//   bones: one-body models only, bone -> scale in the bone's own frame
+const LEG_TOPS = ['legupperfl', 'legupperfr', 'thighbl', 'thighbr'];
+const legs = (v) => Object.fromEntries(LEG_TOPS.map((k) => [k, v]));
+export const KIND_LOOKS = [
+  // the all-rounder: an ordinary cat in the ordinary coats. No solid black
+  // (Springs's), solid grey (Le Chonk's) or white (Pipsqueak's)
+  { name: 'House Cat', coats: [0, 1, 10, 5, 2, 8], blob: [[0xff9d45, 0xd97f2e], [0x8a8f9e, 0x6b7080], [0xf5f0e6, 0xd8cfc0], [0x8a5a36, 0x3a2a22], [0xeadfc8, 0x4d362a], [0xf4efe6, 0x6b5a50]], build: 0, size: 1, wide: [1, 1, 1], wide7: [1, 1, 1] },
+  // heavy, strong, stays low: round and big, in solid blue-grey (a Chartreux)
+  { name: 'Le Chonk', coats: [7], blob: [[0x7d8496, 0x5a6072]], build: 1, size: 1, wide: [1.34, 1.14, 1.2], wide7: [1.12, 1.12, 1.12] },
+  // goes UP: lanky, long in the leg, slim, sleek solid black (an Oriental)
+  { name: 'Springs', coats: [6], blob: [[0x2b2a33, 0x17161c]], build: 2, size: 1, wide: [0.8, 1, 1.08], wide7: [1, 1, 1], bones: { ...legs([1, 1.32, 1]), neck: [1, 1.25, 1], head: 0.9, earl: 1.3, earr: 1.3 } },
+  // a kitten: plainly small, big head for its body, white with a few patches
+  { name: 'Pipsqueak', coats: [11], blob: [[0xf7f3ea, 0xe08a3c]], build: 3, size: 0.6, wide: [0.6, 0.6, 0.6], wide7: [0.8, 0.8, 0.8], bones: { head: 1.32, ...legs([1, 0.86, 1]) } },
+];
+export const KIND_NAMES = KIND_LOOKS.map((k) => k.name);
+// an id this build has no look for is drawn a house cat (as the sim plays one)
+export function kindLook(kind, ordinal = 0) {
+  const L = KIND_LOOKS[kind] || KIND_LOOKS[0];
+  const i = ((ordinal | 0) % L.coats.length + L.coats.length) % L.coats.length;
+  return { ...L, kind: KIND_LOOKS[kind] ? kind : 0, coat: L.coats[i], hex: L.blob[i][0], hexDark: L.blob[i][1] };
+}
+
 // contact points for the measured-ground pass: bone -> how far the skin
 // hangs below that bone (lab-measured at stand: ankles ride 0.009 above
 // the paw pads; the torso bone sits 0.178 over the floor with the belly
@@ -196,6 +246,8 @@ const CONTACTS = [
   ['footfl', 0.01], ['footfr', 0.01], ['footbl', 0.01], ['footbr', 0.01],
   ['torso', 0.09], ['thighbl', 0.075], ['thighbr', 0.075],
 ];
+
+const LEG = /^(thigh|legupper|leglower)/;
 
 function canonical(name) {
   // "leg.lower.FL_015" -> "leglowerfl", "tail.CTRL_030" -> "tailctrl"
@@ -308,6 +360,91 @@ export const POSES = {
     leglowerfl: [0.3, 0, 0], leglowerfr: [0.3, 0, 0],
     spine01: [-0.2, 0, 0], neck: [-0.25, 0, 0],
     tail: [-0.4, 0, 0],
+    _air: true,
+  },
+  // --- the jump UP (a dot above the paws; the game picks these by the
+  // jump's phase and pitches the whole cat along its flight, see main.js).
+  // The superman above is a floor lunge: flat, and wrong for a cat going up
+  // a kitchen cabinet. `_ease` (1/s) eases INTO a pose from the one held
+  // before it: the phases follow each other in tenths of a second and a cut
+  // between them reads as a cut. `_air` poses belong to the sim's flight:
+  // no head tracking, no planting.
+  // gather: the crouch before going up. Hindquarters loaded and low, the
+  // forelegs standing nearly straight under the chest, paws together, the
+  // back sloping up to the shoulders, the head tipped UP at the ledge
+  // (the floor windup points the chest and nose DOWN). The hind feet tread
+  // in update().
+  gather: {
+    thighbl: [-1.15, 0, 0], thighbr: [-1.15, 0, 0],
+    legupperbl: [1.3, 0, 0], legupperbr: [1.3, 0, 0],
+    leglowerbl: [-0.65, 0, 0], leglowerbr: [-0.65, 0, 0],
+    legupperfl: [0.75, 0, 0], legupperfr: [0.75, 0, 0],
+    leglowerfl: [-0.3, 0, 0], leglowerfr: [-0.3, 0, 0],
+    spine01: [-0.12, 0, 0], spine02: [-0.12, 0, 0],
+    neck: [-0.3, 0, 0], head: [-0.25, 0, 0],
+    tail: [0.75, 0, 0], tail01: [0.3, 0, 0], tail02: [0.2, 0, 0],
+    _pitch: -0.16, _in: 13,
+  },
+  // rise: one long line. Forelegs thrown up past the head (in the body's
+  // frame: forward), hind legs trailing straight behind from the push,
+  // the tail laid back along the line. The game stands this near vertical,
+  // so the line has to BE the body's axis: angles set from an FK read-out
+  // in the lab (forelegs 10 degrees under the axis, toward the ledge; hind
+  // legs within 15 of straight back). The first guess sat 25 degrees
+  // nose-up of its own pitch and stood bolt upright on a slanting jump.
+  rise: {
+    thighbl: [1.5, 0, 0], thighbr: [1.5, 0, 0],
+    legupperbl: [-0.71, 0, 0], legupperbr: [-0.71, 0, 0],
+    leglowerbl: [0.86, 0, 0], leglowerbr: [0.86, 0, 0],
+    legupperfl: [-1.0, 0, 0], legupperfr: [-1.0, 0, 0],
+    leglowerfl: [0.3, 0, 0], leglowerfr: [0.3, 0, 0],
+    spine01: [-0.05, 0, 0], spine02: [-0.05, 0, 0],
+    neck: [-0.2, 0, 0], head: [-0.2, 0, 0],
+    tail: [1.0, 0, 0], tail01: [0.45, 0, 0], tail02: [0.3, 0, 0],
+    _air: true, _ease: 20,
+  },
+  // over the top: the fold. Forepaws reach forward and down for the ledge,
+  // the back rounds, the hind legs come up under the belly to land on the
+  // edge, the tail goes up for balance.
+  overtop: {
+    thighbl: [-1.05, 0, 0], thighbr: [-1.05, 0, 0],
+    legupperbl: [1.15, 0, 0], legupperbr: [1.15, 0, 0],
+    leglowerbl: [-0.5, 0, 0], leglowerbr: [-0.5, 0, 0],
+    legupperfl: [-0.85, 0, 0], legupperfr: [-0.85, 0, 0],
+    leglowerfl: [0.25, 0, 0], leglowerfr: [0.25, 0, 0],
+    spine01: [0.32, 0, 0], spine02: [0.22, 0, 0],
+    neck: [-0.3, 0, 0], head: [-0.1, 0, 0],
+    tail: [-0.2, 0, 0], tail01: [-0.1, 0, 0],
+    _air: true, _ease: 11,
+  },
+  // land: the settle. All four under it, elbows and hocks giving, the
+  // chest dipping; held for a quarter second by the game, then let go.
+  land: {
+    thighbl: [-0.8, 0, 0], thighbr: [-0.8, 0, 0],
+    legupperbl: [0.9, 0, 0], legupperbr: [0.9, 0, 0],
+    leglowerbl: [-0.45, 0, 0], leglowerbr: [-0.45, 0, 0],
+    legupperfl: [0.55, 0, 0], legupperfr: [0.55, 0, 0],
+    leglowerfl: [-0.9, 0, 0], leglowerfr: [-0.9, 0, 0],
+    spine01: [0.14, 0, 0], spine02: [0.06, 0, 0],
+    neck: [-0.3, 0, 0], head: [-0.12, 0, 0],
+    tail: [-0.25, 0, 0],
+    _ease: 18,
+  },
+  // fell short: comedy, never distress (tone rule). The base is a cat
+  // coming down feet first, all four reaching for the floor, tail up; over
+  // it update() runs the scrabble — forepaws paddling at the edge it did
+  // not reach, hind legs pedalling — scaled by s.flail (1 at the edge, less
+  // on the way down).
+  fellshort: {
+    thighbl: [0.1, 0, 0], thighbr: [0.1, 0, 0],
+    legupperbl: [0.25, 0, 0], legupperbr: [0.25, 0, 0],
+    leglowerbl: [-0.2, 0, 0], leglowerbr: [-0.2, 0, 0],
+    legupperfl: [-0.75, 0, 0], legupperfr: [-0.75, 0, 0],
+    leglowerfl: [-0.15, 0, 0], leglowerfr: [-0.15, 0, 0],
+    spine01: [0.1, 0, 0],
+    neck: [-0.3, 0, 0], head: [-0.2, 0, 0],
+    tail: [-0.3, 0, 0], tail01: [-0.15, 0, 0],
+    _air: true, _ease: 14,
   },
 };
 
@@ -325,12 +462,31 @@ export class CatRig {
   // source hands the constructor one build per cat.
   static source(variant) {
     if (variant === 7) {
-      return import('./catgen7.js?v=k75').then((m) => m.buildCat7Source());
+      return import('./catgen7.js?v=k76').then((m) => m.buildCat7Source());
     }
     if (variant >= 3) {
-      return import('./catgen.js?v=k75').then((m) => m.buildCatSource(variant));
+      return import('./catgen.js?v=k76').then((m) => m.buildCatSource(variant));
     }
     return CatRig.load();
+  }
+
+  static kindLook(kind, ordinal) {
+    return kindLook(kind, ordinal);
+  }
+
+  // A cat of a kind (kindLook above): its coat, its body, its size. `size`
+  // is the sim's collider scale for the kind when it has one (the drawn cat
+  // must be the size of the thing that collides); without it the kind's own.
+  static forKind(gltf, parent, kind, ordinal = 0, size) {
+    const L = kindLook(kind, ordinal);
+    const v7 = !!gltf.forBuild;
+    const rig = new CatRig(gltf, parent, L.coat, { build: L.build });
+    rig.kind = L.kind;
+    if (!v7) rig.setShape(L.bones);
+    const fit = size > 0 && size !== 1 ? size / L.size : 1;
+    const w = (v7 ? L.wide7 : L.wide).map((v) => v * fit);
+    rig.setSize(w, size > 0 ? size : 1);
+    return rig;
   }
 
   // coat: index into COAT_NAMES (null = the model's own orange).
@@ -432,8 +588,10 @@ export class CatRig {
     this.stand.time = 0.21; // lab-picked planted frame of the 0.83s cycle
     this.stand.setEffectiveWeight(1);
 
-    this.pose = null; // canonical pose name or null (= stand/locomote)
+    this.pose = null; // the pose table on the cat (a lingering one included), or null (= stand/locomote)
     this.alpha = 0; // current pose blend 0..1
+    this.groundY = GROUND_Y; // the floor, in the group's units (setSize)
+    this.cur = {}; // bone -> the pose delta on it now (a table's entry, or easing toward one)
     this.phase = 0; // cycle clock for groom/swat/windup wiggles
     this._q = new THREE.Quaternion();
     this._e = new THREE.Euler();
@@ -529,7 +687,9 @@ export class CatRig {
 
   // s: {speed, pose, dot (THREE.Vector3 world | null), pitch, tumble01,
   //     st, act (the sim's brain state and ambient act: v7's expression),
-  //     mood (the lab forcing one)}
+  //     mood (the lab forcing one), airborne, and for the jump up: pitch
+  //     (flight attitude, about the body's middle), load (gather depth,
+  //     0..1), flail (the scrabble of a jump that fell short, 0..1)}
   // pose one of: null|crouch|sit|loaf|groom|stretch|swat|windup|pounce
   update(dt, s) {
     this.phase += dt;
@@ -546,9 +706,21 @@ export class CatRig {
       if (bone && pre) bone.quaternion.copy(pre);
     }
     if (this.fur) this.#swayFur(dt, s);
-    const table = POSES[s.pose] || null;
-    const wantAlpha = table ? 1 : 0;
-    this.alpha += (wantAlpha - this.alpha) * Math.min(1, dt * 7);
+    const held = POSES[s.pose] || null;
+    // (`_in`: a pose that has less time than most to arrive — the gather is 0.3 s long)
+    this.alpha += ((held ? 1 : 0) - this.alpha) * Math.min(1, dt * ((held && held._in) || 7));
+    // A pose that eases in (`_ease`: the jump's) also eases out: let go, it
+    // lingers while the blend falls away. Every other pose cuts to the gait
+    // the moment it is dropped, as it always has.
+    if (held) this.linger = held._ease ? s.pose : null;
+    else if (this.alpha < 0.02) this.linger = null;
+    const poseName = held ? s.pose : this.linger;
+    const table = POSES[poseName] || null;
+    if (poseName !== this.pose) {
+      // eased only from a pose already on the cat; from the gait the blend itself is the ease
+      this.easeRate = table && table._ease && this.alpha > 0.5 ? table._ease : 0;
+      this.pose = poseName;
+    }
 
     // locomotion: walk clip weight and rate ride real ground speed. Full
     // gait by stroll speed (0.25 m/s) — the old 0.5 threshold left ambient
@@ -563,6 +735,8 @@ export class CatRig {
     // then ride on top of a fully planted cat instead of the bind pose
     this.stand.setEffectiveWeight(1 - locoW);
     this.mixer.update(dt);
+    // a kind's proportions (setShape): after the clip, which may key scale
+    if (this.shape) for (const key in this.shape) this.bones[key].scale.copy(this.shape[key]);
 
     // procedural layer over the mixer result. Poses override EVERY bone —
     // rotations and translations — back to the rest baseline plus their
@@ -571,24 +745,50 @@ export class CatRig {
     // other and the whole cat hung on it — the founder's floor-clipping
     // report). Nothing from the clip may leak through a held pose.
     const a = this.alpha;
-    const fix = this.poseFix && this.poseFix[s.pose];
+    const fix = this.poseFix && this.poseFix[poseName];
+    const k = this.easeRate ? Math.min(1, dt * this.easeRate) : 1;
+    if (table) this.posePitch = (this.posePitch ?? 0) + ((table._pitch || 0) - (this.posePitch ?? 0)) * k;
     if (table && a > 0.005) {
       for (const key in this.bones) {
         const bone = this.bones[key];
         const rest = this.rest[key];
         if (!rest) continue;
         const d = (fix && fix[key]) || table[key];
-        let dx = d ? d[0] : 0, dy = d ? d[1] : 0, dz = d ? d[2] : 0;
+        // what is on the bone is `c`: the table's entry, or on its way there
+        const c = this.cur[key] || (this.cur[key] = [0, 0, 0]);
+        c[0] += ((d ? d[0] : 0) - c[0]) * k; c[1] += ((d ? d[1] : 0) - c[1]) * k; c[2] += ((d ? d[2] : 0) - c[2]) * k;
+        let dx = c[0], dy = c[1], dz = c[2];
         // living cycles inside held poses
-        if (s.pose === 'groom') {
+        if (poseName === 'groom') {
           if (key === 'head') dx += Math.sin(this.phase * 5.5) * 0.16;
           if (key === 'legupperfl') dx += Math.sin(this.phase * 5.5 + 1.2) * 0.12;
-        } else if (s.pose === 'windup') {
+        } else if (poseName === 'windup') {
           if (key === 'spine01') dz = Math.sin(this.phase * 9) * 0.1;
-        } else if (s.pose === 'crouch') {
+        } else if (poseName === 'crouch') {
           if (key === 'tail') dz = Math.sin(this.phase * 2.2) * 0.3;
+        } else if (poseName === 'gather') {
+          // a higher jump is gathered deeper (s.load 0..1: how much of a
+          // big jump this one is), so the cat about to go a long way up
+          // says so before it leaves
+          if (LEG.test(key)) dx *= 0.78 + 0.34 * (s.load ?? 0.6);
+          // the hind feet tread in turn and the rump shimmies with them
+          const w = Math.sin(this.phase * 11);
+          if (key === 'spine01') dz = w * 0.06;
+          else if (key === 'thighbl') dx += w * 0.08;
+          else if (key === 'thighbr') dx -= w * 0.08;
+        } else if (poseName === 'fellshort') {
+          // the scrabble: forepaws paddle in turn at the edge, hind legs pedal
+          const fl = s.flail ?? 1, p = this.phase * 21;
+          if (key === 'legupperfl') dx += Math.sin(p) * 0.6 * fl;
+          else if (key === 'legupperfr') dx -= Math.sin(p) * 0.6 * fl;
+          else if (key === 'leglowerfl') dx += Math.cos(p) * 0.35 * fl;
+          else if (key === 'leglowerfr') dx -= Math.cos(p) * 0.35 * fl;
+          else if (key === 'thighbl') dx -= Math.sin(p * 0.8) * 0.5 * fl;
+          else if (key === 'thighbr') dx += Math.sin(p * 0.8) * 0.5 * fl;
+          else if (key === 'legupperbl') dx += Math.cos(p * 0.8) * 0.4 * fl;
+          else if (key === 'legupperbr') dx -= Math.cos(p * 0.8) * 0.4 * fl;
         }
-        if (d || dx || dz) {
+        if (dx || dy || dz) {
           const sg = this.sign[key] ?? 1; // mirrored right-side frames
           this._q.setFromEuler(this._e.set(dx * sg, dy, dz));
           this._q.premultiply(rest);
@@ -599,7 +799,7 @@ export class CatRig {
         bone.position.lerp(this.restPos[key], a);
       }
       // swat flurry: alternating front-paw strikes over the stance
-      if (s.pose === 'swat') {
+      if (poseName === 'swat') {
         for (const [key, ph] of [['legupperfl', 0], ['legupperfr', Math.PI]]) {
           const bone = this.bones[key];
           if (!bone) continue;
@@ -612,14 +812,14 @@ export class CatRig {
     }
     // out of a pose, a look bone the clip does not write eases home to
     // rest instead of keeping the pose's last angle through the walk
-    if (!table) {
+    if (!held) {
       for (const key of LOOK_CHAIN) {
         const bone = this.bones[key];
         if (bone && this.rest[key] && !this.keyed.has(bone.name)) bone.quaternion.slerp(this.rest[key], Math.min(1, dt * 7));
       }
     }
     // idle micro-life when standing still with no pose: breathing, tail sway
-    if (!table && locoW < 0.2) {
+    if (!held && locoW < 0.2) {
       const idleA = (1 - locoW / 0.2) * 0.6;
       for (const [key, amt, rate, off] of [
         ['spine02', 0.035, 1.6, 0], ['tail', 0.25, 0.9, 0], ['tail01', 0.2, 0.9, 0.8],
@@ -653,7 +853,7 @@ export class CatRig {
     let ty = 0;
     let tp = 0;
     let gaze = null; // where the dot sits off the nose once the head has turned (v7's eyes lead the head)
-    if (s.dot && s.pose !== 'pounce') {
+    if (s.dot && !(held && held._air)) {
       this.group.worldToLocal(this._look.copy(s.dot));
       const yaw = Math.atan2(this._look.x, this._look.z);
       const flat = Math.hypot(this._look.x, this._look.z);
@@ -699,11 +899,19 @@ export class CatRig {
     // leveling loop was tried and retired — with the height clamp active
     // it has many resting attitudes and wandered into meerkats); tumble
     // overrides everything
-    const pitch = (table && table._pitch ? table._pitch * a : 0) + (s.pitch || 0);
-    const grounded = s.pose !== 'pounce' && !s.airborne && s.tumble01 == null;
+    const pitch = (table ? (this.posePitch ?? 0) * a : 0) + (s.pitch || 0);
+    const grounded = !(held && held._air) && !s.airborne && s.tumble01 == null;
     this.inner.rotation.x = pitch;
     this.inner.rotation.y = YAW_OFFSET;
     if (s.tumble01 != null) this.inner.rotation.x = -Math.PI * 2 * s.tumble01;
+    // The model's origin is at its paws, so a pitch swings the body about
+    // them. A cat stood on end in the air (s.pitch: the jump's flight) has
+    // to turn about its own middle instead, or it is drawn a hand's width
+    // behind and below the body that is doing the jumping. `pivot` fades between the two so a landing has no step in it.
+    const fly = !grounded && s.tumble01 == null && s.pitch ? 1 : 0;
+    this.pivot = (this.pivot ?? 0) + (fly - (this.pivot ?? 0)) * Math.min(1, dt * 14);
+    const baseY = this.groundY + BODY_MID * this.pivot * (1 - Math.cos(pitch));
+    this.inner.position.z = -BODY_MID * Math.sin(pitch) * this.pivot;
 
     // measured contact (founder: "a big part of this game is physicality
     // and contact"): posed FK moves the feet, so the carriage height is
@@ -712,7 +920,7 @@ export class CatRig {
     // group space and plant it exactly on the floor. Bidirectional: a
     // pose can neither float nor punch through. Skipped while airborne —
     // the sim owns the flight.
-    this.inner.position.y = GROUND_Y;
+    this.inner.position.y = baseY;
     let adjTarget = 0;
     if (grounded) {
       this.inner.updateMatrixWorld(true); // bake this frame's pose first
@@ -724,10 +932,32 @@ export class CatRig {
         this.group.worldToLocal(this._look);
         lowest = Math.min(lowest, this._look.y - dropOff);
       }
-      if (lowest < Infinity) adjTarget = GROUND_Y - lowest;
+      if (lowest < Infinity) adjTarget = this.groundY - lowest;
     }
     this.groundAdj = (this.groundAdj ?? 0) + (adjTarget - (this.groundAdj ?? 0)) * Math.min(1, dt * 12);
-    this.inner.position.y = GROUND_Y + this.groundAdj;
+    this.inner.position.y = baseY + this.groundAdj;
+  }
+
+  // The drawn scale (x, y, z), and where the floor is: 0.24 under the
+  // group (times `capsule`, the collider's own scale, when a kind has one).
+  // A scaled group would carry its paws up or down with it — the chonk,
+  // made 1.14 tall, stood 14% lower than the cats beside it — so the ground
+  // line is restated in the group's own units.
+  setSize(scale, capsule = 1) {
+    this.group.scale.fromArray(scale);
+    this.groundY = (GROUND_Y * capsule) / scale[1];
+  }
+
+  // a kind's proportions on a rig that has one body (v2, v3-v6): bone ->
+  // scale, a number or [x, y, z] in the bone's own frame. Held every frame.
+  setShape(bones) {
+    this.shape = null;
+    for (const key in this.bones) this.bones[key].scale.set(1, 1, 1);
+    for (const key in bones || {}) {
+      if (!this.bones[key]) continue;
+      const v = bones[key];
+      (this.shape ||= {})[key] = Array.isArray(v) ? new THREE.Vector3(...v) : new THREE.Vector3(v, v, v);
+    }
   }
 
   setVisible(v) {

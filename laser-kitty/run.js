@@ -8,6 +8,12 @@
 
 export const RUN_SECONDS = 180;
 
+// Inside the native shells (shell/, Capacitor) the workshop pages are not in
+// the app, and Android's back button arrives as a cancelable 'lk-back'
+// event on window: a listener that acted calls preventDefault(), and if
+// none does the shell puts the app in the background, as Home would.
+export const IN_APP = !!globalThis.Capacitor?.isNativePlatform?.();
+
 const css = `
 #panel.open { z-index: 45; }
 #ck-overlay { position: fixed; inset: 0; z-index: 40; display: flex;
@@ -198,6 +204,12 @@ export class RunShell {
     this.menuBtn.onclick = () => this.showMenu();
     document.body.appendChild(this.menuBtn);
     this.coach = api.input ? new Coach(api.input) : null;
+    // back, during a run: the pause menu; from the pause menu: resume. A
+    // run is never ended by the back button.
+    addEventListener('lk-back', (e) => {
+      if (this.state === 'run') { this.showMenu(); e.preventDefault(); }
+      else if (this.state === 'paused') { this.ov?.querySelector('#ck-resume')?.click(); e.preventDefault(); }
+    });
   }
 
   // the translucent overlay (room visible behind): menus and end cards

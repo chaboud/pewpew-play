@@ -11,11 +11,17 @@
 // ?lineup=builds|coats|versions (several cats in a row), ?cam=theta,phi,
 // dist,height (a fixed camera for close-ups), and __catlab.setBuild /
 // setMood / setLineup / setCam / stats().
+// Kinds: ?kind=0..3 dresses the cat as that kind (coat, body, size) on
+// whichever model is chosen, ?ord=n picks which of the kind's coats,
+// ?lineup=kinds stands all four side by side; __catlab.setKind(k).
+// The jump: its poses are flown, not stood — ?air=<pitch> (radians, nose
+// up is negative) holds the cat off the floor at that attitude, and
+// ?pose=jump plays the whole thing in a loop; __catlab.setAir(p | null).
 
 import * as THREE from 'three';
-import { CatRig, POSES, COAT_NAMES } from './catrig.js?v=k75';
-import { MOOD_NAMES } from './catgen7.js?v=k75';
-import { mountNav } from './nav.js?v=k75';
+import { CatRig, POSES, COAT_NAMES, KIND_NAMES } from './catrig.js?v=k76';
+import { MOOD_NAMES } from './catgen7.js?v=k76';
+import { mountNav } from './nav.js?v=k76';
 mountNav({ right: '10px', top: '10px' });
 
 const params = new URLSearchParams(location.search);
@@ -80,6 +86,9 @@ const state = {
   build: parseInt(params.get('build') || '0', 10),
   mood: params.get('mood') || '',
   lineup: params.get('lineup') || '',
+  kind: parseInt(params.get('kind') ?? '-1', 10), // -1: no kind, the coat and body as chosen
+  ord: parseInt(params.get('ord') || '0', 10),
+  air: params.has('air') ? parseFloat(params.get('air')) : null, // flight pitch; null = the pose's own
 };
 if (params.has('cam')) {
   const c = params.get('cam').split(',').map(Number);
@@ -127,6 +136,8 @@ function cast(coat) {
   // build -1: leave it to the rig, which deals bodies by the same ordinal
   // that picks the coat — the cast as the game hands it out
   const build = state.build < 0 ? undefined : state.build;
+  if (state.lineup === 'kinds') return KIND_NAMES.map((_, k) => ({ variant: modelVariant, kind: k, ord: state.ord }));
+  if (state.kind >= 0) return [{ variant: modelVariant, kind: state.kind, ord: state.ord }];
   if (state.lineup === 'builds') return [0, 1, 2, 3].map((b) => ({ variant: 7, coat, build: b }));
   if (state.lineup === 'coats') return COAT_NAMES.map((_, c) => ({ variant: modelVariant, coat: c, build }));
   if (state.lineup === 'versions') return [3, 6, 7].map((v) => ({ variant: v, coat, build }));
@@ -146,10 +157,10 @@ function buildRig(coat) {
     // a row across the stage (two rows for the eleven coats)
     const perRow = n > 6 ? Math.ceil(n / 2) : n;
     rigs = who.map((w, i) => {
-      const r = new CatRig(srcs[i], scene, w.coat, { build: w.build });
+      const r = w.kind != null ? CatRig.forKind(srcs[i], scene, w.kind, w.ord) : new CatRig(srcs[i], scene, w.coat, { build: w.build });
       r.labMood = w.mood || null;
       const row = Math.floor(i / perRow), col = i % perRow, cols = Math.min(perRow, n - row * perRow);
-      r.group.position.set(n === 1 ? 0.1 : (col - (cols - 1) / 2) * 0.56, 0.19, n > perRow ? (row ? 0.42 : -0.42) : 0);
+      r.group.position.set(n === 1 ? 0.1 : (col - (cols - 1) / 2) * (state.lineup === 'kinds' ? 0.64 : 0.56), 0.24, n > perRow ? (row ? 0.42 : -0.42) : 0);
       return r;
     });
     rig = rigs[0];
@@ -198,6 +209,8 @@ $('c-mood').value = state.mood;
 $('c-mood').onchange = (e) => (state.mood = e.target.value);
 $('c-lineup').value = state.lineup;
 $('c-lineup').onchange = (e) => { state.lineup = e.target.value; buildRig(coatNow()); };
+$('c-kind').value = String(state.kind);
+$('c-kind').onchange = (e) => { state.kind = parseInt(e.target.value, 10); buildRig(coatNow()); };
 $('c-dot').onchange = (e) => (state.dotOn = e.target.checked);
 $('c-skel').onchange = (e) => { if (skelHelper) skelHelper.visible = e.target.checked; };
 $('c-blob').onchange = (e) => { if (blob) blob.visible = e.target.checked && rigs.length === 1; };
@@ -227,6 +240,8 @@ window.__catlab = {
   setBuild: (b) => { state.build = b; $('c-build').value = String(b); buildRig(coatNow()); },
   setMood: (m) => { state.mood = m; $('c-mood').value = m; },
   setLineup: (l) => { state.lineup = l; $('c-lineup').value = l; buildRig(coatNow()); },
+  setKind: (k, ord = 0) => { state.kind = k; state.ord = ord; $('c-kind').value = String(k); buildRig(coatNow()); },
+  setAir: (p) => { state.air = p; },
   setCam: (theta, phi, dist, y, z) => { state.camTheta = theta; state.camPhi = phi; state.camDist = dist; if (y != null) state.camY = y; if (z != null) state.camZ = z; },
   // what one cat costs to draw: its meshes (= draw calls in the colour
   // pass), triangles and vertices, how many of those also cast a shadow,
@@ -246,6 +261,20 @@ window.__catlab = {
 };
 buildRig(coatNow());
 
+// the attitude the game flies each jump pose at, near enough, for a still
+const AIR_PITCH = { rise: -1.2, overtop: 0.05, fellshort: -0.55 };
+// ?pose=jump: the whole jump up, looped, the way the game strings it —
+// gather, rise, over the top, land — onto a ledge that is not there
+function jumpLoop(t) {
+  const u = t % 2.6;
+  if (u < 0.55) return { pose: 'gather', air: null, lift: 0, flail: 1 };
+  if (u < 0.95) { const k = (u - 0.55) / 0.4; return { pose: 'rise', air: -1.25 + 0.2 * k * k, lift: 0.9 * (1 - (1 - k) * (1 - k)), flail: 1 }; }
+  if (u < 1.2) { const k = (u - 0.95) / 0.25; return { pose: 'overtop', air: -1.05 + 1.4 * k, lift: 0.9 - 0.15 * k * k, flail: 1 }; }
+  if (u < 1.5) return { pose: 'land', air: null, lift: 0.75, flail: 1 };
+  if (u < 2.2) return { pose: null, air: null, lift: 0.75, flail: 1 };
+  return { pose: null, air: null, lift: 0, flail: 1 };
+}
+
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
@@ -262,13 +291,24 @@ function frame(now) {
   dot.visible = state.dotOn;
   dot.position.set(Math.cos(t * 0.7) * 0.7, 0.1 + Math.sin(t * 1.7) * 0.28 + 0.28, Math.sin(t * 0.9) * 0.7);
   if (FIXED_DOT) dot.position.set(FIXED_DOT[0], FIXED_DOT[1], FIXED_DOT[2]); // ?dot=x,y,z: a still target, for measuring the head
+  // the jump's poses are flown: off the floor, at the attitude the game
+  // would give them (or ?air=), the contact pass standing down
+  let pose = state.pose || null, air = state.air, lift = 0, flail = 1;
+  if (pose === 'jump') ({ pose, air, lift, flail } = jumpLoop(t));
+  else if (air == null && AIR_PITCH[pose] != null) air = AIR_PITCH[pose];
+  if (air != null && !lift) lift = 0.3;
   for (const r of rigs) {
     r.group.rotation.y = state.yaw;
+    r.group.position.y = 0.24 + lift;
     r.update(dt, {
       speed: state.speed,
-      pose: state.pose || null,
+      pose,
       dot: state.dotOn ? dot.position : null,
       mood: r.labMood || state.mood || null,
+      airborne: air != null,
+      pitch: air ?? 0,
+      flail,
+      load: params.has('load') ? parseFloat(params.get('load')) : undefined, // ?load=0..1: how deep the gather
     });
   }
   if (rig) {

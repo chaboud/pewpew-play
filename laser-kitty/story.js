@@ -26,9 +26,9 @@
 // medal toasts use is where exhibits call themselves out, and the two
 // modes keep separate saves ('lk-story' here, 'lk-career' there).
 
-import { RunShell } from './run.js?v=k75';
-import { CASES, PROCEEDING, COURT, SPEAKERS, NO_STARS, EMPTY_ROOM, KIND_NOTES } from './storycases.js?v=k75';
-import { buildCourt, COURT_CSS } from './storycourt.js?v=k75';
+import { RunShell, IN_APP } from './run.js?v=k76';
+import { CASES, PROCEEDING, COURT, SPEAKERS, NO_STARS, EMPTY_ROOM, KIND_NOTES } from './storycases.js?v=k76';
+import { buildCourt, COURT_CSS } from './storycourt.js?v=k76';
 
 const SAVE_KEY = 'lk-story';
 // the room the title plays (main.js builds the same one at boot: api.bootRoom)
@@ -346,6 +346,15 @@ export class Story {
       this.advance();
     });
     addEventListener('resize', () => { if (this.screen === 'splash' && this.ov.classList.contains('art')) this.layoutArt?.(); });
+    // back (the native shell's button), outside a run: one screen back; on
+    // the title it is left alone, and the shell backgrounds the app
+    addEventListener('lk-back', (e) => {
+      if (e.defaultPrevented) return; // the run shell took it
+      if (this.screen === 'docket') { this.showSplash(); e.preventDefault(); }
+      else if (this.screen === 'testimony') { this.stopTestimony?.(); this.showDocket(); e.preventDefault(); }
+      else if (this.screen === 'statement') { this.showDocket(); e.preventDefault(); }
+      else if (this.screen === 'flashback') e.preventDefault(); // the cut is seconds long: let it finish
+    });
     document.title = PROCEEDING.title;
     this.showSplash();
     window.__story = this; // test hook (skip(), screen, cases)
@@ -448,7 +457,7 @@ export class Story {
         ${begun ? `<div class="st-sum">${usd(total)} established &middot; ★ ${stars} of ${this.cases.length * 3}</div>` : ''}
         <button class="st-sp-go" id="st-go">${go[0]}<small>${go[1]}</small></button>
         <div class="st-foot">${nc || !begun ? '<button class="st-btn dim sm" id="st-dk">The docket</button>' : ''}
-          <button class="st-btn dim sm" id="st-career">Career</button><button class="st-btn dim sm" id="st-free">Free Play</button><button class="st-btn dim sm" id="st-lab">Cat Lab</button></div>
+          <button class="st-btn dim sm" id="st-career">Career</button><button class="st-btn dim sm" id="st-free">Free Play</button>${IN_APP ? '' : '<button class="st-btn dim sm" id="st-lab">Cat Lab</button>'}</div>
         <a class="st-cred" href="credits.html">Credits</a>
       </div>`);
     this.screen = 'splash';
@@ -489,7 +498,7 @@ export class Story {
     if (dk) dk.onclick = () => this.showDocket();
     this.ov.querySelector('#st-career').onclick = () => { location.href = 'career.html'; };
     this.ov.querySelector('#st-free').onclick = () => { location.href = 'index.html'; };
-    this.ov.querySelector('#st-lab').onclick = () => { location.href = 'catlab.html'; };
+    { const lab = this.ov.querySelector('#st-lab'); if (lab) lab.onclick = () => { location.href = 'catlab.html'; }; }
   }
 
   // per frame on the title: stage the room once, then lift the curtain
@@ -540,7 +549,7 @@ export class Story {
       <div class="st-sum">${usd(total)} established &middot; ★ ${stars} of ${this.cases.length * 3}</div>
       ${cards}
       <div class="st-foot"><button class="st-btn dim sm" id="st-career">Career</button>
-        <button class="st-btn dim sm" id="st-free">Free Play</button><button class="st-btn dim sm" id="st-lab">Cat Lab</button></div>
+        <button class="st-btn dim sm" id="st-free">Free Play</button>${IN_APP ? '' : '<button class="st-btn dim sm" id="st-lab">Cat Lab</button>'}</div>
     </div>`);
     this.ov.querySelectorAll('.st-case').forEach((el) => {
       el.onclick = () => { const i = +el.dataset.i; if (this.unlocked(i)) this.showTestimony(i); };
@@ -548,7 +557,7 @@ export class Story {
     this.ov.querySelector('#st-title').onclick = () => this.showSplash();
     this.ov.querySelector('#st-career').onclick = () => { location.href = 'career.html'; };
     this.ov.querySelector('#st-free').onclick = () => { location.href = 'index.html'; };
-    this.ov.querySelector('#st-lab').onclick = () => { location.href = 'catlab.html'; };
+    { const lab = this.ov.querySelector('#st-lab'); if (lab) lab.onclick = () => { location.href = 'catlab.html'; }; }
     const nx = this.ov.querySelector('.st-case.next');
     if (nx && next > 1) nx.scrollIntoView({ block: 'center' });
   }

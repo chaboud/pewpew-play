@@ -116,12 +116,12 @@ export const CASES = [
     ],
   },
   {
-    id: 'bath', room: 2, cats: 2, no: '26-CV-0187', exhibit: 'B',
+    id: 'bath', room: 2, cast: [0, 1], no: '26-CV-0187', exhibit: 'B',
     claimant: 'Pemberton Property Management', witnessName: 'MR. PEMBERTON',
     place: 'The bathroom', address: 'Unit 2B, 31 Quill Street',
     claim: 'Water damage. All of it.',
     when: 'Friday, April 3', time: '7:20 a.m.',
-    stars: [2300, 6000, 7100],
+    stars: [2600, 6300, 8900],
     witness: { skin: '#f0c7a4', hair: '#b9b4c4', style: 'bald', top: '#6f6a86', acc: 'tie' },
     testimony: [
       ['counsel', 'Mr. Pemberton. Describe the bathroom as you last inspected it.'],
@@ -135,12 +135,12 @@ export const CASES = [
     ],
   },
   {
-    id: 'kitchen', room: 3, cats: 2, no: '26-CV-0203', exhibit: 'C',
+    id: 'kitchen', room: 3, cast: [0, 2], no: '26-CV-0203', exhibit: 'C',
     claimant: 'Abernathy', witnessName: 'MS. ABERNATHY',
     place: 'The kitchen', address: '8 Marrow Lane',
     claim: 'Eight quarts of stock and the good plates.',
     when: 'Sunday, April 19', time: '6:15 p.m.',
-    stars: [1200, 2500, 3800],
+    stars: [990, 2400, 4000],
     witness: { skin: '#c98f66', hair: '#2b2230', style: 'bun', top: '#efe6d2', acc: 'apron' },
     testimony: [
       ['counsel', 'Ms. Abernathy. What was on the stove at a quarter past six?'],
@@ -154,12 +154,12 @@ export const CASES = [
     ],
   },
   {
-    id: 'great', room: 1, cats: 3, no: '26-CV-0266', exhibit: 'D',
+    id: 'great', room: 1, cast: [0, 0, 2], no: '26-CV-0266', exhibit: 'D',
     claimant: 'Ashby', witnessName: 'MR. ASHBY',
     place: 'The great room', address: 'Ashby House, Larkspur Road',
     claim: 'A clock that survived two wars.',
     when: 'Friday, May 22', time: '8:05 p.m.',
-    stars: [3700, 9000, 15000],
+    stars: [4800, 8900, 13000],
     witness: { skin: '#f1d0b5', hair: '#d8d4e0', style: 'side', top: '#7a3f4a', acc: 'bowtie' },
     testimony: [
       ['counsel', 'Mr. Ashby. How long has the grandfather clock been in your family?'],

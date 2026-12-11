@@ -35,6 +35,14 @@
     <option value="6">v6 &middot; fur (shells)</option>
     <option value="7">v7 &middot; the character cat</option>
   </select></div>
+  <label>Kind</label>
+  <div class="row"><select id="c-kind" style="flex:1">
+    <option value="-1">none (coat and body below)</option>
+    <option value="0">House Cat</option>
+    <option value="1">Le Chonk</option>
+    <option value="2">Springs</option>
+    <option value="3">Pipsqueak</option>
+  </select></div>
   <label>Body type (v7)</label>
   <div class="row"><select id="c-build" style="flex:1">
     <option value="0">standard</option>
@@ -63,6 +71,7 @@
   <label>Line-up</label>
   <div class="row"><select id="c-lineup" style="flex:1">
     <option value="">one cat</option>
+    <option value="kinds">every kind (this model)</option>
     <option value="builds">v7 &middot; every body type</option>
     <option value="coats">every coat</option>
     <option value="versions">v3 &middot; v6 &middot; v7</option>
@@ -81,6 +90,7 @@
     <option value="8">ragdoll</option>
     <option value="9">calico</option>
     <option value="10">cream</option>
+    <option value="11">patched white</option>
   </select></div>
   <label>Pose</label>
   <div class="row"><select id="c-pose" style="flex:1">
@@ -93,6 +103,12 @@
     <option value="swat">swat flurry</option>
     <option value="windup">windup (butt wiggle)</option>
     <option value="pounce">pounce (airborne)</option>
+    <option value="gather">jump &middot; gather</option>
+    <option value="rise">jump &middot; rise</option>
+    <option value="overtop">jump &middot; over the top</option>
+    <option value="land">jump &middot; land</option>
+    <option value="fellshort">jump &middot; fell short</option>
+    <option value="jump">jump &middot; the whole thing, looped</option>
   </select></div>
   <label>Speed (m/s)</label>
   <div class="row"><input type="range" id="c-speed" min="0" max="2.5" step="0.05" value="0"><span class="val" id="v-speed">0</span></div>
@@ -110,6 +126,6 @@
   "postprocessing": "./vendor/pp-stub.js"
 }}
 </script>
-<script type="module" src="catlab.js?v=k75"></script>
+<script type="module" src="catlab.js?v=k76"></script>
 </body>
 </html>

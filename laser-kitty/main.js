@@ -6,23 +6,23 @@ import * as THREE from './vendor/three.module.min.js';
 // specifiers to local vendor files — everything stays self-hosted)
 import { EffectComposer } from './vendor/EffectComposer.js';
 import { N8AOPass } from './vendor/N8AO.js';
-import { HazePass, GLOW_LAYER } from './haze.js?v=k75';
-import { LightVolume, installLightVolumeShading } from './lightvol.js?v=k75';
+import { HazePass, GLOW_LAYER } from './haze.js?v=k76';
+import { LightVolume, installLightVolumeShading } from './lightvol.js?v=k76';
 // presentation: the backdrop the room sits in, the drawing style, the
 // tilt-shift (looks.js). Story mode drives it through setPresentation.
-import { installPresentation, setPresentation, BACKDROP_KINDS, STYLE_KINDS } from './looks.js?v=k75';
+import { installPresentation, setPresentation, BACKDROP_KINDS, STYLE_KINDS } from './looks.js?v=k76';
 // cat v2: the rigged/skinned cat (CC-BY toon cat + procedural pose layer,
 // tuned in catlab.html). The glb only loads when the version is selected.
-import { CatRig } from './catrig.js?v=k75';
-import { mountNav } from './nav.js?v=k75';
-import { SfxEngine, } from './sfx.js?v=k75';
-import { SIZES as SND_SIZES, SHATTER_SIZES, VOICE_SIZES } from './sfxbank.js?v=k75';
+import { CatRig, kindLook } from './catrig.js?v=k76';
+import { mountNav } from './nav.js?v=k76';
+import { SfxEngine, } from './sfx.js?v=k76';
+import { SIZES as SND_SIZES, SHATTER_SIZES, VOICE_SIZES } from './sfxbank.js?v=k76';
 // the newer rooms keep their look in their own module (rooms/*.js): this
 // file only asks "does this room's art want this body?" before its own
 // recognizer chain, so a room can be authored without touching meshFor
-import { ROOM_ART } from './rooms/index.js?v=k75';
+import { ROOM_ART } from './rooms/index.js?v=k76';
 // a piece of a broken thing is cut out of that thing's own art (shards.js)
-import { parsePiece, cutPiece, hullGeometry } from './shards.js?v=k75';
+import { parsePiece, cutPiece, hullGeometry } from './shards.js?v=k76';
 
 // the game modes (?story=1 the civil trial, ?play=1 Career): the
 // locked-down "actual game" over the same engine. null in Free Play —
@@ -42,7 +42,7 @@ const STATE_TINT = [0x9aa0b0, 0xffe86b, 0xffb347, 0xc792ea, 0xff5a5a, 0x8fd18f, 
 const FLOATS_PER_BODY = 15; // [.., flag, gloss, tint_r] — sim optics drive materials
 const SEED = 42;
 
-const wasm = await WebAssembly.instantiateStreaming(fetch('lk_core.wasm?v=k75'), {});
+const wasm = await WebAssembly.instantiateStreaming(fetch('lk_core.wasm?v=k76'), {});
 const lk = wasm.instance.exports;
 
 // settings: build knobs (cats, weight) rebuild the sim; live knobs stream in
@@ -3367,7 +3367,8 @@ function requestCatRig() {
   CatRig.source(variant).then((g) => {
     // v7 comes in body types, polygonized on first use: do the ones this
     // room will need now, at load, not as each cat first appears
-    g.warm?.(cfg.cats);
+    // (a body per KIND on the cast: a lone Le Chonk's is the chonk's)
+    if (g.forBuild) for (const kind of new Set(castKinds())) g.forBuild(kindLook(kind).build);
     catRigGltf = g;
   }).catch((e) => console.error('cat rig load failed', e));
 }
@@ -3381,16 +3382,22 @@ function v2Pose(st, act, crouch) {
   if (st === 0) return [null, 'groom', 'loaf', null, 'stretch'][act] ?? (act === 0 ? 'sit' : null);
   return null;
 }
-const CAT_COATS = [0xff9d45, 0x8a8f9e, 0xf5f0e6, 0x3d3a45]; // orange, grey, cream, black
-const CAT_DARKS = [0xd97f2e, 0x6b7080, 0xd8cfc0, 0x2a2830];
-// a chonk is drawn a chonk: v7 has the body for it; every other cat model
-// is the same sculpt made wide (x, y, z)
-const CHONK_SCALE = [1.34, 1.14, 1.2], CHONK_SCALE_V7 = [1.12, 1.12, 1.12];
+// What a cat looks like is its KIND first (coat, body, size: the table is
+// catrig.js's KIND_LOOKS, shared with the cat lab) and its ordinal second
+// (which of the kind's coats).
+// TEST HARNESS ONLY: ?kinds=0,2,3,1 draws cat k as that kind. The look
+// alone: the sim still plays whatever its roster says, so this is for
+// seeing a kind's look before the sim has the kind, and for nothing else.
+const KINDS_AS = new URLSearchParams(location.search).get('kinds')?.split(',').map((v) => parseInt(v, 10)) ?? null;
+// the sim's collider scale for a kind, when the wasm has one (0: it does not say)
+const kindSize = (kind) => (lk.lk_kind_stat ? lk.lk_kind_stat(kind, 5) : 0);
 function buildCat(k) {
-  const view = { k, kind: lk.lk_cat_kind(sim, k), legs: [], tailSegs: [], prev: null, facing: 0, coat: CAT_COATS[k % 4] };
+  const kind = KINDS_AS && KINDS_AS[k] >= 0 ? KINDS_AS[k] : lk.lk_cat_kind(sim, k);
+  const look = CatRig.kindLook(kind, k);
+  const view = { k, kind: look.kind, legs: [], tailSegs: [], prev: null, facing: 0, coat: look.hex };
   const g = new THREE.Group();
   const fur = toonMat(view.coat);
-  const dark = toonMat(CAT_DARKS[k % 4]);
+  const dark = toonMat(look.hexDark);
   const white = toonMat(0xfff4e6);
   const body = new THREE.Mesh(roughen(new THREE.SphereGeometry(0.115, 20, 16), 0.05), fur);
   body.scale.set(1.05, 0.92, 1.5);
@@ -3468,8 +3475,138 @@ function buildCat(k) {
   view.tag.className = 'cattag';
   view.tag.style.marginTop = `${-k * 15}px`; // clustered cats stack, not overprint
   document.getElementById('tags').appendChild(view.tag);
-  if (view.kind === KIND_CHONK) g.scale.fromArray(CHONK_SCALE);
+  // the blob is one sculpt: a kind is that sculpt made wide, slim or small,
+  // and stood on the floor (the blob's paws reach 0.214 under its middle;
+  // the floor is the bottom of the sim's capsule, 0.24 under)
+  const size = kindSize(view.kind);
+  g.scale.fromArray(look.wide).multiplyScalar(size > 0 && size !== 1 ? size / look.size : 1);
+  view.lift = 0.214 * g.scale.y - 0.24 * (size > 0 ? size : 1);
   return view;
+}
+
+// --- the jump up: which part of it a cat is in ------------------------------
+// 0 not jumping · 1 gathering · 2 rising · 3 over the top (paws past the
+// ledge, coming forward to land) · 4 fell short, dropping back · 5 landed
+// (the settle: the viewer's own, the sim has no such phase).
+// Two sources, kept apart. The sim says, when the wasm has lk_cat_jump
+// (jumpSignal). An older wasm does not, and the same phases are read off
+// what the viewer already has for each cat (jumpGuess). Touch-down is read
+// off the motion either way.
+const JUMP_POSE = [null, 'gather', 'rise', 'overtop', 'fellshort', 'land'];
+function jumpSignal(k) {
+  if (!lk.lk_cat_jump) return null;
+  return { ph: lk.lk_cat_jump(sim, k), rise: lk.lk_cat_jump_rise ? lk.lk_cat_jump_rise(sim, k) : 0 };
+}
+// j: the cat's jump record (ph: the phase it was in; vy, fwd, dfwd: metres
+// a second up, along the launch, and the change in that; age: ticks since
+// the launch). Brain state 3 is the windup, 4 the pounce.
+function jumpGuess(j, st) {
+  if (st === 3) {
+    // decided when the windup starts, as the sim decides it: a dot more
+    // than 0.35 m over the paws is jumped at, not lunged at
+    if (j.lastSt !== 3) j.up = j.dotRise > 0.35;
+    return j.up ? 1 : 0;
+  }
+  const ph = j.ph === 5 ? 0 : j.ph;
+  if (ph <= 1) {
+    if (st !== 4) j.up = false;
+    if (st !== 4 || j.landed) return 0;
+    // A gathered jump rises. So does a hop onto what is in the way, which
+    // has no dot over it to say so: that one is known by how steeply it
+    // leaves (a floor lunge leaves at 52 degrees, 1.3 up for 1 across).
+    return j.up || (j.t4 <= 6 && j.vy > 2.8 && j.vy > 2.2 * j.vh) ? 2 : 0;
+  }
+  if (ph === 2) {
+    // the top: the sim turns the cat forward onto the ledge (1.7 m/s or
+    // more) or, short of it, back the way it came (0.8). Going backward
+    // while still going up is not that: it is a cat scraping past an edge
+    if (j.age < 4) return 2;
+    if (j.fwd < -0.3 && j.vy <= 0.6) return 4;
+    return j.vy <= 0.3 || j.dfwd > 0.5 ? 3 : 2;
+  }
+  // coming forward, and then a long way down: it met the thing instead of
+  // landing on it. (0.6 m: a jump capped under its dot tops out 0.5 over
+  // the counter it then lands on. Going backward is not the test here: a
+  // cat that lands on a shelf a plate deep comes back off the wall behind it.)
+  if (ph === 3) return j.peak - j.p[1] > 0.6 ? 4 : 3;
+  return ph;
+}
+// per cat, per frame. ticks: sim ticks this frame showed; ms: the frame.
+// Returns the record: ph, pitch (the flight attitude, eased; nose up is
+// negative), flail (how hard a cat that fell short is pedalling), rise
+// (metres this jump means to go up).
+function catJump(view, k, st, x, y, z, ticks, ms) {
+  const j = view.jump || (view.jump = { ph: 0, pitch: 0, flail: 1, lastSt: 0, vx: 0, vy: 0, vz: 0, vh: 0, fwd: 0, dfwd: 0, age: 0, t4: 0, still: 0, peak: y, p: [x, y, z], dir: [0, 1] });
+  // motion over the ticks this frame showed (a frame that showed none keeps
+  // the last; a harness stepping the sim itself shows as a move with no tick)
+  const n = ticks || (x !== j.p[0] || y !== j.p[1] || z !== j.p[2] ? 1 : 0);
+  if (n) {
+    j.vx = ((x - j.p[0]) * 60) / n;
+    j.vz = ((z - j.p[2]) * 60) / n;
+    const fwd = j.vx * j.dir[0] + j.vz * j.dir[1];
+    j.dfwd = fwd - j.fwd;
+    j.fwd = fwd;
+    j.vh = Math.hypot(j.vx, j.vz);
+    j.vy = ((y - j.p[1]) * 60) / n;
+    j.p = [x, y, z];
+    j.t4 = st === 4 ? j.t4 + n : 0;
+  }
+  j.dotRise = dot.visible ? dot.position.y - (y - 0.24) : 0;
+  const was = j.ph;
+  const sig = jumpSignal(k);
+  // how far up it means to go: the sim's figure, or the dot's height over the paws
+  if (sig ? sig.ph === 1 : st === 3 && j.lastSt !== 3) j.rise = sig ? sig.rise : j.dotRise;
+  let ph;
+  if (sig) {
+    // the sim's word. It stops saying "jump" somewhere between the top and
+    // the floor: the phase it last named stands until touch-down
+    if (sig.ph < 2) j.landed = false;
+    ph = j.landed ? 0 : sig.ph || (was >= 2 && was <= 4 ? was : 0);
+  } else {
+    if (st !== 4) j.landed = false;
+    ph = jumpGuess(j, st);
+  }
+  if (was === 5 && ph === 0) ph = 5; // the settle runs its course, unless the cat is already gathering again
+  // ...or is falling again: what it touched was an edge too narrow to stand on
+  if (ph === 5 && j.vy < -1.2) { ph = 4; j.landed = false; }
+  if (ph >= 2 && ph <= 4) {
+    if (was < 2 || was === 5) {
+      // launched: which way is forward, for the rest of this jump
+      j.dir = j.vh > 0.3 ? [j.vx / j.vh, j.vz / j.vh] : [Math.sin(view.facing), Math.cos(view.facing)];
+      j.age = 0; j.still = 0; j.fell = false; j.peak = y; j.fwd = j.vh; j.dfwd = 0;
+    }
+    j.age += n;
+    j.peak = Math.max(j.peak, y);
+    // touch-down: it was falling and now it is not, or it has not moved
+    // up or down for a tenth of a second (or this has gone on too long)
+    if (j.vy < -0.6) j.fell = true;
+    j.still = Math.abs(j.vy) < 0.25 ? j.still + n : 0;
+    if ((j.fell && j.vy > -0.3) || (j.still >= 6 && j.age > 8) || j.age > 180) {
+      j.landed = true;
+      j.landMs = ph === 4 ? 380 : 260;
+      j.up = false;
+      ph = 5;
+    }
+  }
+  if (ph === 5) {
+    if (was === 5) j.landMs -= ms;
+    if (j.landMs <= 0) ph = 0;
+  }
+  if (ph !== was) j.since = 0;
+  j.since = (j.since ?? 0) + ms;
+  j.ph = ph;
+  j.lastSt = st;
+  // the attitude: along the flight going up, levelling as it comes
+  // forward; a cat that fell short hangs at the edge a moment, then comes
+  // down feet first
+  let want = 0, tau = 90;
+  if (ph === 2) { want = -Math.min(1.3, Math.atan2(Math.max(j.vy, 1.5), j.vh + 0.25)); tau = 60; }
+  else if (ph === 3) { want = -Math.max(-0.4, Math.min(1.3, Math.atan2(j.vy, Math.max(j.fwd, 0.6)))); tau = 70; }
+  else if (ph === 4) { want = j.since < 200 ? -0.95 : -0.2; tau = 140; }
+  j.pitch += (want - j.pitch) * (1 - Math.exp(-ms / tau));
+  if (!ph && Math.abs(j.pitch) < 0.002) j.pitch = 0;
+  j.flail = ph === 4 ? Math.max(0.35, 1 - Math.max(0, j.since - 250) / 400) : 1;
+  return j;
 }
 
 // --- laser visuals: core dot, oriented spill, glow sprite, beam ------------
@@ -4103,7 +4240,7 @@ function sfxInit() {
   engine = new SfxEngine(ac);
   engine.master.gain.value = cfg.sound ? 0.7 : 0;
   engine.setRoom(cfg.room | 0);
-  engine.loadWorker(new URL('./sfxbank.worker.js?v=k75', import.meta.url));
+  engine.loadWorker(new URL('./sfxbank.worker.js?v=k76', import.meta.url));
   // the recordings (sounds/manifest.json): fetched and decoded in the
   // background; until they are in, and if they never arrive, the bank plays
   if (!/[?&]samples=0/.test(location.search)) engine.loadSamples(new URL('./sounds/', import.meta.url).href);
@@ -4959,10 +5096,10 @@ const damages = {
     // loaded on demand: Free Play fetches neither mode, Career never
     // fetches the courtroom
     if (qs.has('story')) {
-      const { Story } = await import('./story.js?v=k75');
+      const { Story } = await import('./story.js?v=k76');
       game = new Story(api);
     } else {
-      const { Career } = await import('./career.js?v=k75');
+      const { Career } = await import('./career.js?v=k76');
       game = new Career(api);
     }
   } else {
@@ -5205,11 +5342,16 @@ function frame(now) {
       const pose = st === 6 ? 0 : st === 0 && act !== 3 ? act : -1;
       if (pose === 2) anyLoaf = true;
       const crouch = st === 2 && act === 1;
+      const jump = catJump(view, k, st, x, y, z, tickK, frameDt);
       if (view.prev) {
         const vx = x - view.prev[0], vz = z - view.prev[2];
         const sp = Math.hypot(vx, vz) * 60;
         let leanTarget = 0;
-        if (sp > 0.25) {
+        // (a cat going up, dropping back from a jump it missed, or settling
+        // keeps facing what it jumped at: an edge it scrapes past pushes it
+        // backward or aside, and a cat that turned to follow its velocity
+        // turned its back on the ledge)
+        if (sp > 0.25 && (jump.ph < 2 || jump.ph === 3)) {
           const target = Math.atan2(vx, vz);
           let d = target - view.facing;
           while (d > Math.PI) d -= 2 * Math.PI;
@@ -5271,8 +5413,9 @@ function frame(now) {
       view.body.scale.y = ease(view.body.scale.y, 0.92 / Math.sqrt(stretch), 0.15);
       // --- comedy beats -------------------------------------------------
       const vy = view.prev ? (y - view.prev[1]) * 60 : 0;
-      if (st !== 4 && view.lastSt === 4 && (view.lastVy ?? 0) < -2.0) {
-        // hard landing: tumble roll, dizzy stars, a bonk
+      if (st !== 4 && view.lastSt === 4 && (view.lastVy ?? 0) < -2.0 && !jump.ph) {
+        // hard landing: tumble roll, dizzy stars, a bonk (a floor pounce's:
+        // a jump up, made or missed, comes down on its feet)
         view.tumbleT = 0;
         view.starT = 2.0;
         sfx.land(panOf(view.group));
@@ -5329,10 +5472,12 @@ function frame(now) {
         view.smooth[1] += (y - view.smooth[1]) * sa;
         view.smooth[2] += (z - view.smooth[2]) * sa;
       }
-      view.group.position.set(view.smooth[0], view.smooth[1], view.smooth[2]);
+      view.group.position.set(view.smooth[0], view.smooth[1] + view.lift, view.smooth[2]);
       view.group.rotation.x =
         view.tumbleT != null
           ? -Math.PI * 2 * view.tumbleT // full forward roll on a botched landing
+          : jump.ph >= 2 && jump.ph <= 4
+          ? jump.pitch // the blob stands on end with the jump too
           : ease(
               view.group.rotation.x,
               pose === 0 || pose === 1 ? -0.2 : pose === 4 ? 0.26 : crouch ? 0.07 : st === 3 ? 0.14 : 0,
@@ -5349,12 +5494,8 @@ function frame(now) {
       // cat v2: the skinned rig replaces the blob but consumes the same
       // computed story — position, facing, lean, tumble, state pose, speed
       if (cfg.catver !== 'v1') {
-        if (!view.rig && catRigGltf) {
-          // coat by ordinal; v7's body by kind (the chonk's is the chonk build, the rest share the other three)
-          const chonk = view.kind === KIND_CHONK;
-          view.rig = new CatRig(catRigGltf, scene, view.k, { build: chonk ? 1 : [0, 2, 3][view.k % 3] });
-          if (chonk) view.rig.group.scale.fromArray(catRigGltf.forBuild ? CHONK_SCALE_V7 : CHONK_SCALE);
-        }
+        // coat, body and size by kind, then ordinal (catrig.js, KIND_LOOKS)
+        if (!view.rig && catRigGltf) view.rig = CatRig.forKind(catRigGltf, scene, view.kind, view.k, kindSize(view.kind));
         if (view.rig) {
           view.group.visible = false;
           const rg = view.rig.group;
@@ -5364,13 +5505,22 @@ function frame(now) {
           view.rig.setVisible(true);
           view.rig.update(frameDt / 1000, {
             speed: spd,
-            pose: v2Pose(st, act, crouch),
+            // a jump up is posed by its phase; everything else by the brain state
+            // a cat that knows it cannot make the jump sits and looks up at
+            // the dot (kinds.rs: every kind but the House Cat); the head
+            // tracker does the looking
+            pose: JUMP_POSE[jump.ph] ?? (lk.lk_cat_looks_up && lk.lk_cat_looks_up(sim, view.k) > 0 ? 'sit' : v2Pose(st, act, crouch)),
             st, act, // v7 reads the brain state itself: pupils, lids, ears, whiskers, tail
+            mood: jump.ph === 4 ? 'swat' : null, // busy paws, not alarm (the tone rule)
             dot: dot.visible ? dot.position : null,
             tumble01: view.tumbleT,
+            pitch: jump.pitch,
+            flail: jump.flail,
+            load: Math.max(0, Math.min(1, ((jump.rise ?? 0.9) - 0.35) / 1.1)), // a deeper gather for a higher jump
             // real vertical motion = the sim owns the height; the rig's
-            // measured-contact pass must not fight a jump or a fall
-            airborne: st === 4 || Math.abs(vy) > 0.8,
+            // measured-contact pass must not fight a jump or a fall, and
+            // must plant the paws again the moment a jump has landed
+            airborne: jump.ph ? jump.ph >= 2 && jump.ph <= 4 : st === 4 || Math.abs(vy) > 0.8,
           });
         }
       } else if (view.rig) {
@@ -5689,7 +5839,7 @@ window.__lk = {
       return {
         k: view.k, st: view.lastSt, pos: view.prev && [...view.prev],
         screen: [Math.round(((v.x + 1) / 2) * w), Math.round(((-v.y + 1) / 2) * h)],
-        build: view.rig?.build, mood: view.rig?.expr?.mood, kind: view.kind,
+        build: view.rig?.build, mood: view.rig?.expr?.mood, kind: view.kind, jump: view.jump?.ph, pose: view.rig?.pose,
       };
     });
   },

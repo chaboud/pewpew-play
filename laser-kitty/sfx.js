@@ -15,7 +15,7 @@
 // call that can use a recording falls through to the bank when its pool is
 // empty, so with the files missing, refused or undecodable the game sounds
 // exactly as it did before there were any.
-import { roomIR, ROOM_ACOUSTICS, COURT_ACOUSTICS, catalog, make, objKey, contactHz, STRIKE_V, MODELLED, SIZES, CAT_KINDS } from './sfxbank.js?v=k75';
+import { roomIR, ROOM_ACOUSTICS, COURT_ACOUSTICS, catalog, make, objKey, contactHz, STRIKE_V, MODELLED, SIZES, CAT_KINDS } from './sfxbank.js?v=k76';
 
 const clamp = (x, a, b) => (x < a ? a : x > b ? b : x);
 const jit = (p) => 1 + (Math.random() * 2 - 1) * p;
@@ -364,7 +364,9 @@ export class SfxEngine {
           const [p, e, i] = jobs[n++];
           try {
             const res = await fetch(base + e.f);
-            if (!res.ok) continue;
+            // (status 0: a native shell's web view answers a bundled file
+            // through its own scheme with no HTTP status at all)
+            if (!res.ok && res.status !== 0) continue;
             const buf = this.trimmed(await this.decode(await res.arrayBuffer()), p === 'purr');
             const list = (this.samples[p] ||= []);
             list.push({ buf, voice: e.voice, f0: e.f0, i });

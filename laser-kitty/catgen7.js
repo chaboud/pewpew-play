@@ -28,7 +28,7 @@
 
 import * as THREE from 'three';
 import { edgeTable, triTable } from './vendor/MarchingCubes.js';
-import { smin, sdSphere, sdCapsule, buildWalkClip } from './catgen.js?v=k75';
+import { smin, sdSphere, sdCapsule, buildWalkClip } from './catgen.js?v=k76';
 
 // ------------------------------------------------------------- builds ---
 // multipliers on the standard sculpt. S is the whole cat; everything else
@@ -543,8 +543,9 @@ function patchRim(mat) {
 const IRIS = [
   [0x86c440, 0x86c440], [0xe2b032, 0xe2b032], [0x4aa8ee, 0x4aa8ee], [0xb9d436, 0xb9d436], [0x4aa8ee, 0xe2a52c],
   [0xe0a030, 0xe0a030], [0xf2cf2e, 0xf2cf2e], [0xe8902a, 0xe8902a], [0x5cb4f0, 0x5cb4f0], [0x7fc84a, 0x7fc84a], [0xc9a13c, 0xc9a13c],
+  [0x62b8f2, 0x62b8f2], // patched white: a kitten's blue
 ];
-const NOSE = [0xf08a8a, 0xd97f86, 0x5a3b34, 0xe88f95, 0xf7a0a8, 0x3a2a2a, 0x2a2228, 0x56505e, 0xe9949a, 0xf08a8a, 0xf2a0a0];
+const NOSE = [0xf08a8a, 0xd97f86, 0x5a3b34, 0xe88f95, 0xf7a0a8, 0x3a2a2a, 0x2a2228, 0x56505e, 0xe9949a, 0xf08a8a, 0xf2a0a0, 0xf7a0a8];
 
 const FACE_VERT_DECL = `
   attribute vec3 aFace; varying vec3 vFace; varying vec2 vFuv;
@@ -673,7 +674,7 @@ export const MOOD_NAMES = Object.keys(MOODS);
 // lab's pose dropdown, the engine preview) get the mood their pose implies.
 const ST_MOOD = ['calm', 'alert', 'stalk', 'windup', 'pounce', 'recover', 'bored', 'zoomies', 'search', 'swat'];
 const ACT_MOOD = ['calm', 'content', 'content', 'pleased', 'squint']; // sit, groom, loaf (it purrs), wander, stretch
-const POSE_MOOD = { crouch: 'stalk', sit: 'calm', loaf: 'content', groom: 'content', stretch: 'squint', swat: 'swat', windup: 'windup', pounce: 'pounce' };
+const POSE_MOOD = { crouch: 'stalk', sit: 'calm', loaf: 'content', groom: 'content', stretch: 'squint', swat: 'swat', windup: 'windup', pounce: 'pounce', gather: 'windup', rise: 'pounce', overtop: 'pounce', land: 'recover', fellshort: 'swat' };
 export function moodOf(s) {
   if (s.mood && MOODS[s.mood]) return s.mood;
   if (s.st != null && s.st >= 0) return s.st === 0 ? ACT_MOOD[s.act] ?? 'calm' : ST_MOOD[s.st] ?? 'calm';
@@ -815,6 +816,14 @@ const POSE_FIX = {
   sit: { neck: [0.22, 0, 0], head: [0.2, 0, 0], legupperfl: [0.4, 0, 0], legupperfr: [0.4, 0, 0] },
   // the reach-up threw the head so far back the face pointed at the ceiling
   stretch: { neck: [0, 0, 0], head: [0.2, 0, 0] },
+  // the jump's rise is one straight line, and this skeleton's legs hang at
+  // other angles than v2's: the same FK read-out, its own numbers
+  rise: {
+    legupperfl: [-1.42, 0, 0], legupperfr: [-1.42, 0, 0], leglowerfl: [0.2, 0, 0], leglowerfr: [0.2, 0, 0],
+    thighbl: [1.68, 0, 0], thighbr: [1.68, 0, 0], legupperbl: [-1.04, 0, 0], legupperbr: [-1.04, 0, 0], leglowerbl: [0.96, 0, 0], leglowerbr: [0.96, 0, 0],
+  },
+  // over the top its short forelegs pointed straight down: reach them forward for the ledge
+  overtop: { legupperfl: [-1.3, 0, 0], legupperfr: [-1.3, 0, 0], leglowerfl: [0.1, 0, 0], leglowerfr: [0.1, 0, 0] },
 };
 
 // ------------------------------------------------------------- source ---
