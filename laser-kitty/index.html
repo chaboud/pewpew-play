@@ -100,8 +100,12 @@
   </select></div>
   <label>Cats</label>
   <div class="row"><input type="range" id="s-cats" min="1" max="64" step="1"><span class="val" id="v-cats"></span></div>
-  <label>Le Chonk <span style="opacity:.6">heavy, strong, slow</span></label>
+  <label id="l-chonks">Le Chonk <span style="opacity:.6">heavy, strong, stays low</span></label>
   <div class="row"><input type="range" id="s-chonks" min="0" max="8" step="1"><span class="val" id="v-chonks"></span></div>
+  <label id="l-springs">Springs <span style="opacity:.6">goes up; light</span></label>
+  <div class="row"><input type="range" id="s-springs" min="0" max="8" step="1"><span class="val" id="v-springs"></span></div>
+  <label id="l-pips">Pipsqueak <span style="opacity:.6">a kitten: small, quick</span></label>
+  <div class="row"><input type="range" id="s-pips" min="0" max="8" step="1"><span class="val" id="v-pips"></span></div>
   <label>Cat weight</label>
   <div class="row"><input type="range" id="s-weight" min="0.5" max="2" step="0.05"><span class="val" id="v-weight"></span></div>
   <label>Cat strength</label>
@@ -182,7 +186,7 @@
   <div class="row"><input type="range" id="s-reclevel" min="0" max="1.5" step="0.25"><span class="val" id="v-reclevel"></span></div>
   <label class="row"><input type="checkbox" id="s-pops"> Score pop-ups</label>
   <button id="s-defaults" style="width:100%;margin-top:10px;padding:6px;border-radius:8px;border:1px solid #3a3644;background:#241f31;color:#cfd4e6;font:600 12px system-ui,sans-serif;">Reset to defaults</button>
-  <div class="note">cats &amp; weight rebuild the room &middot; strength &amp; gravity apply live &middot; build <b id="buildtag">k74</b></div>
+  <div class="note">cats &amp; weight rebuild the room &middot; strength &amp; gravity apply live &middot; build <b id="buildtag">k75</b></div>
 </div>
 <div id="hud">
   <div id="score">0</div>
@@ -201,6 +205,6 @@
   "postprocessing": "./vendor/pp-stub.js"
 }}
 </script>
-<script type="module" src="main.js?v=k74"></script>
+<script type="module" src="main.js?v=k75"></script>
 </body>
 </html>

@@ -6,23 +6,23 @@ import * as THREE from './vendor/three.module.min.js';
 // specifiers to local vendor files — everything stays self-hosted)
 import { EffectComposer } from './vendor/EffectComposer.js';
 import { N8AOPass } from './vendor/N8AO.js';
-import { HazePass, GLOW_LAYER } from './haze.js?v=k74';
-import { LightVolume, installLightVolumeShading } from './lightvol.js?v=k74';
+import { HazePass, GLOW_LAYER } from './haze.js?v=k75';
+import { LightVolume, installLightVolumeShading } from './lightvol.js?v=k75';
 // presentation: the backdrop the room sits in, the drawing style, the
 // tilt-shift (looks.js). Story mode drives it through setPresentation.
-import { installPresentation, setPresentation, BACKDROP_KINDS, STYLE_KINDS } from './looks.js?v=k74';
+import { installPresentation, setPresentation, BACKDROP_KINDS, STYLE_KINDS } from './looks.js?v=k75';
 // cat v2: the rigged/skinned cat (CC-BY toon cat + procedural pose layer,
 // tuned in catlab.html). The glb only loads when the version is selected.
-import { CatRig } from './catrig.js?v=k74';
-import { mountNav } from './nav.js?v=k74';
-import { SfxEngine, } from './sfx.js?v=k74';
-import { SIZES as SND_SIZES, SHATTER_SIZES, VOICE_SIZES } from './sfxbank.js?v=k74';
+import { CatRig } from './catrig.js?v=k75';
+import { mountNav } from './nav.js?v=k75';
+import { SfxEngine, } from './sfx.js?v=k75';
+import { SIZES as SND_SIZES, SHATTER_SIZES, VOICE_SIZES } from './sfxbank.js?v=k75';
 // the newer rooms keep their look in their own module (rooms/*.js): this
 // file only asks "does this room's art want this body?" before its own
 // recognizer chain, so a room can be authored without touching meshFor
-import { ROOM_ART } from './rooms/index.js?v=k74';
+import { ROOM_ART } from './rooms/index.js?v=k75';
 // a piece of a broken thing is cut out of that thing's own art (shards.js)
-import { parsePiece, cutPiece, hullGeometry } from './shards.js?v=k74';
+import { parsePiece, cutPiece, hullGeometry } from './shards.js?v=k75';
 
 // the game modes (?story=1 the civil trial, ?play=1 Career): the
 // locked-down "actual game" over the same engine. null in Free Play —
@@ -42,11 +42,11 @@ const STATE_TINT = [0x9aa0b0, 0xffe86b, 0xffb347, 0xc792ea, 0xff5a5a, 0x8fd18f, 
 const FLOATS_PER_BODY = 15; // [.., flag, gloss, tint_r] — sim optics drive materials
 const SEED = 42;
 
-const wasm = await WebAssembly.instantiateStreaming(fetch('lk_core.wasm?v=k74'), {});
+const wasm = await WebAssembly.instantiateStreaming(fetch('lk_core.wasm?v=k75'), {});
 const lk = wasm.instance.exports;
 
 // settings: build knobs (cats, weight) rebuild the sim; live knobs stream in
-const DEFAULTS = { cats: 1, weight: 1, strength: 1, gravity: 1, destruct: 0.3, room: 0, quality: 2, shadows: 'auto', shadowStrength: 1, ao: 'on', aoStrength: 4, haze: 'auto', hazeStrength: 1, glowStrength: 1, bounce: 1, laser: 'compact', padScale: 0.5, catver: 'v2', chonks: 0, sound: true, catVolume: 1, fxVolume: 1, catReal: 1, recLevel: 1, catChat: 0.5, pops: false, backdrop: 'stage', style: 'classic', tilt: 0, outline: 0, punch: 0 };
+const DEFAULTS = { cats: 1, weight: 1, strength: 1, gravity: 1, destruct: 0.3, room: 0, quality: 2, shadows: 'auto', shadowStrength: 1, ao: 'on', aoStrength: 4, haze: 'auto', hazeStrength: 1, glowStrength: 1, bounce: 1, laser: 'compact', padScale: 0.5, catver: 'v2', chonks: 0, springs: 0, pips: 0, sound: true, catVolume: 1, fxVolume: 1, catReal: 1, recLevel: 1, catChat: 0.5, pops: false, backdrop: 'stage', style: 'classic', tilt: 0, outline: 0, punch: 0 };
 let cfg = { ...DEFAULTS };
 try { cfg = { ...DEFAULTS, ...JSON.parse(localStorage.getItem('lk-settings') || '{}') }; } catch {}
 // older saves stored shadows as a boolean; fold into the mode string
@@ -57,7 +57,7 @@ if (cfg.catver === 'v1' && !cfg.catverPick) cfg.catver = 'v2';
 // what a run fixes (room, cast, tuning) is the run's, not the player's: a
 // game mode changing a graphics setting mid-run must not write those back
 // over the Free Play settings they came from
-const RUN_KEYS = ['room', 'cats', 'chonks', 'weight', 'strength', 'gravity', 'destruct'];
+const RUN_KEYS = ['room', 'cats', 'chonks', 'springs', 'pips', 'weight', 'strength', 'gravity', 'destruct'];
 function saveCfg() {
   try {
     let out = cfg;
@@ -71,10 +71,11 @@ function saveCfg() {
   } catch {}
 }
 // The cast: which kind each cat is (core/src/kinds.rs owns what a kind
-// does; the viewer only says who is in the room and draws them). Free
-// Play's "Le Chonk" count makes the LAST cats chonks, so one cat and one
-// chonk is a cat and a chonk. Story and Career runs are all standard cats:
-// their star thresholds were measured on those.
+// does; the viewer only says who is in the room and draws them). Founder,
+// 2026-12-11: "We can start to take on a 'angry birds' style mechanic
+// where each [cat] type has some various characteristics. No secondary tap
+// ... This is purely driven by the laser." So a kind is never a button:
+// it is who is in the room (castKinds below).
 const PLAY_MODE = /[?&](story|play)\b/.test(location.search);
 const KIND_CHONK = 1;
 // A game mode opens on its title screen with a room already playing behind
@@ -82,14 +83,40 @@ const KIND_CHONK = 1;
 // showroom is a long build to throw away). Story's splash reads this.
 const BOOT_ROOM = { room: 0, cats: 2 };
 if (PLAY_MODE) Object.assign(cfg, BOOT_ROOM, { weight: 1, strength: 1, gravity: 1, destruct: 1 });
-function roster() {
-  if (PLAY_MODE) return [0, 0];
-  const n = Math.min(cfg.cats | 0, 16), c = Math.max(0, Math.min(cfg.chonks | 0, n));
-  let lo = 0, hi = 0;
-  for (let k = n - c; k < n; k++) {
-    if (k < 8) lo += KIND_CHONK * 2 ** (k * 4);
-    else hi += KIND_CHONK * 2 ** ((k - 8) * 4);
+// What the sim calls its kinds (kinds.rs), so the viewer never hard-codes a
+// name: a build whose sim has two kinds shows two.
+const KIND_COUNT = lk.lk_kind_count ? lk.lk_kind_count() : 1;
+function kindName(id) {
+  if (!lk.lk_kind_name || id >= KIND_COUNT) return null;
+  return new TextDecoder().decode(new Uint8Array(lk.memory.buffer, lk.lk_kind_name(id), lk.lk_kind_name_len(id)));
+}
+// Free Play's cast: a count per kind (settings key by kind id). The LAST
+// cats of the room take the kinds, so one cat and one chonk is a cat and a
+// chonk.
+const CAST_KEYS = { 1: 'chonks', 2: 'springs', 3: 'pips' };
+// A mode's run names its cast outright, one kind per cat (a story case's
+// `cast`); null is all House Cats, the game every unmixed star was struck on.
+let runCast = null;
+function castKinds() {
+  const n = Math.min(cfg.cats | 0, 16);
+  const out = new Array(n).fill(0);
+  if (PLAY_MODE) {
+    if (runCast) for (let k = 0; k < n; k++) out[k] = runCast[k] | 0;
+    return out;
   }
+  let k = n;
+  for (const [kind, key] of Object.entries(CAST_KEYS)) {
+    for (let c = Math.min(cfg[key] | 0, 8); c > 0 && k > 0; c--) out[--k] = +kind;
+  }
+  return out;
+}
+function roster() {
+  let lo = 0, hi = 0;
+  castKinds().forEach((id, k) => {
+    if (id >= KIND_COUNT) return; // a kind this sim does not have is a House Cat
+    if (k < 8) lo += id * 2 ** (k * 4);
+    else hi += id * 2 ** ((k - 8) * 4);
+  });
   return [lo, hi];
 }
 function newSim() {
@@ -4076,7 +4103,7 @@ function sfxInit() {
   engine = new SfxEngine(ac);
   engine.master.gain.value = cfg.sound ? 0.7 : 0;
   engine.setRoom(cfg.room | 0);
-  engine.loadWorker(new URL('./sfxbank.worker.js?v=k74', import.meta.url));
+  engine.loadWorker(new URL('./sfxbank.worker.js?v=k75', import.meta.url));
   // the recordings (sounds/manifest.json): fetched and decoded in the
   // background; until they are in, and if they never arrive, the bank plays
   if (!/[?&]samples=0/.test(location.search)) engine.loadSamples(new URL('./sounds/', import.meta.url).href);
@@ -4732,9 +4759,15 @@ roomEl.addEventListener('change', () => {
 });
 const retune = () => lk.lk_tune(sim, cfg.strength, cfg.gravity, cfg.destruct);
 bindSlider('cats', 'cats', (v) => `${v}`, () => { rebuildSim(); showChonks(); });
+// one count per kind the sim has; a kind it does not have has no row
 const chonkLabel = (v) => (v ? `${Math.min(v, cfg.cats, 16)} of ${cfg.cats}` : 'none');
-const showChonks = () => { document.getElementById('v-chonks').textContent = chonkLabel(cfg.chonks | 0); };
-bindSlider('chonks', 'chonks', chonkLabel, () => rebuildSim());
+const showChonks = () => { for (const key of Object.values(CAST_KEYS)) document.getElementById(`v-${key}`).textContent = chonkLabel(cfg[key] | 0); };
+for (const [kind, key] of Object.entries(CAST_KEYS)) {
+  bindSlider(key, key, chonkLabel, () => rebuildSim());
+  const name = kindName(+kind), label = document.getElementById(`l-${key}`);
+  if (name) label.firstChild.textContent = `${name} `;
+  else for (const el of [label, document.getElementById(`s-${key}`).closest('.row')]) el.style.display = 'none';
+}
 bindSlider('weight', 'weight', (v) => `${v.toFixed(2)}x`, () => rebuildSim());
 bindSlider('strength', 'strength', (v) => `${v.toFixed(2)}x`, retune);
 bindSlider('gravity', 'gravity', (v) => `${v.toFixed(2)}x`, retune);
@@ -4888,9 +4921,11 @@ const damages = {
   const qs = new URLSearchParams(location.search);
   if (qs.has('story') || qs.has('play')) {
     const api = {
+      // `cats`: how many, or a cast, one kind id per cat (a story case's)
       setRoom: (room, cats) => {
+        runCast = Array.isArray(cats) ? cats : null;
         cfg.room = room;
-        cfg.cats = cats;
+        cfg.cats = runCast ? runCast.length : cats;
         cfg.destruct = 1.0; // a run's tuning is fixed; never saved to lk-settings
         cfg.strength = 1;
         cfg.gravity = 1;
@@ -4900,6 +4935,8 @@ const damages = {
       },
       score: () => lk.lk_score(sim),
       damages,
+      // what the sim calls a kind of cat (null: this sim has no such kind)
+      kindName,
       // the title screen: the room plays itself (attractAim below); the
       // room and cast that were built at boot for it
       attract: setAttract,
@@ -4922,10 +4959,10 @@ const damages = {
     // loaded on demand: Free Play fetches neither mode, Career never
     // fetches the courtroom
     if (qs.has('story')) {
-      const { Story } = await import('./story.js?v=k74');
+      const { Story } = await import('./story.js?v=k75');
       game = new Story(api);
     } else {
-      const { Career } = await import('./career.js?v=k74');
+      const { Career } = await import('./career.js?v=k75');
       game = new Career(api);
     }
   } else {

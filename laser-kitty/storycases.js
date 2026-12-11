@@ -50,6 +50,17 @@ export const SPEAKERS = {
   reporter: 'THE REPORTER',
 };
 
+// THE KINDS OF CAT, as the docket speaks of them. The name is the sim's
+// when the sim has the kind (main.js: api.kindName); `name` here is only
+// what to print if it does not. `does` is the one line a player gets the
+// first time a kind is on a case's lineup: what it is for, in a clause.
+export const KIND_NOTES = {
+  0: { name: 'House Cat', does: 'the all-rounder; a counter is one jump' },
+  1: { name: 'Le Chonk', does: 'moves the furniture; stays low' },
+  2: { name: 'Springs', does: 'goes up: one jump to the high shelf' },
+  3: { name: 'Pipsqueak', does: 'small and quick; fits where the others do not' },
+};
+
 // said from the bench when a run establishes no stars (rotates by attempt)
 export const NO_STARS = [
   'The record does not support the claim. The claimant may refile. The Court suggests more of an evening.',
@@ -74,6 +85,13 @@ export const EMPTY_ROOM = 'The premises were empty. The Court finds that suspici
 // show the room as a scale model on the evidence table under the same
 // tag. In testimony and rulings, {X} stands for the case's own letter, so
 // reordering the docket never leaves a line pointing at the wrong exhibit.
+//
+// cats / cast: `cats: n` is n House Cats. `cast: [0, 2]` names the cats one
+// by one by kind (KIND_NOTES below; the sim's kinds.rs owns what a kind
+// does) and replaces the count. A level's lineup is the level's, as in the
+// game the founder named (2026-12-11, "angry birds"): the player does not
+// pick it and nothing but the laser plays it. A case's stars are struck
+// on its cast, so changing a cast means striking them again.
 //
 // witness: how the claimant is drawn on the stand (storycourt.js).
 // claimant: read as "Claim of <claimant>" (a leading "The" is lowered).

@@ -3,11 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Laser v. Kitty — sound credits</title>
+<title>Laser v. Kitty — credits</title>
 <style>
   body { margin: 0; background: #14121a; color: #d8dbe8; font: 15px/1.5 system-ui, sans-serif; }
   main { max-width: 760px; margin: 0 auto; padding: 64px 16px 48px; }
   h1 { font-size: 22px; margin: 0 0 6px; }
+  h2 { font-size: 16px; margin: 26px 0 4px; color: #ffe86b; }
   p { color: #a9adbf; margin: 8px 0; }
   a { color: #7fdcea; }
   /* one recording per block, not a table: on a phone the author and the
@@ -22,7 +23,15 @@
 </head>
 <body>
 <main>
-  <h1>Sound credits</h1>
+  <h1>Credits</h1>
+  <h2>The cat</h2>
+  <p>The cat the game opens with is based on
+    <a href="https://sketchfab.com/3d-models/toon-cat-free-b2bd1ee7858444bda366110a2d960386" rel="noopener">&ldquo;Toon Cat FREE&rdquo;</a>
+    by <a href="https://sketchfab.com/omabuarts" rel="noopener">Omabuarts Studio</a>, licensed under
+    <a href="http://creativecommons.org/licenses/by/4.0/" rel="noopener">CC BY 4.0</a>. Thank you.</p>
+  <p>What we changed: its coats and markings are repainted, some cats are drawn wider, longer or smaller, and apart from its
+    walk every pose and movement is ours, applied in code. The other cat in the settings (&ldquo;v7&rdquo;) is drawn entirely by the game.</p>
+  <h2>The sounds</h2>
   <p>The cats you hear are real cats, and the things that break are real things breaking: recordings that people gave away
     on Freesound, collected in the FSD50K dataset. Everything else is synthesised by the game.</p>
   <p id="how"></p>
@@ -30,7 +39,7 @@
   <ul id="t" hidden></ul>
 </main>
 <script type="module">
-import { mountNav } from './nav.js?v=k74';
+import { mountNav } from './nav.js?v=k75';
 mountNav();
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const NAMES = { meow: 'meows', trill: 'trills', chatter: 'chirps', purr: 'purring', paws: 'paws', glass: 'glass breaking', glassbig: 'glass breaking', ceramic: 'china breaking',

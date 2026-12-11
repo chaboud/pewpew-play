@@ -26,9 +26,9 @@
 // medal toasts use is where exhibits call themselves out, and the two
 // modes keep separate saves ('lk-story' here, 'lk-career' there).
 
-import { RunShell } from './run.js?v=k74';
-import { CASES, PROCEEDING, COURT, SPEAKERS, NO_STARS, EMPTY_ROOM } from './storycases.js?v=k74';
-import { buildCourt, COURT_CSS } from './storycourt.js?v=k74';
+import { RunShell } from './run.js?v=k75';
+import { CASES, PROCEEDING, COURT, SPEAKERS, NO_STARS, EMPTY_ROOM, KIND_NOTES } from './storycases.js?v=k75';
+import { buildCourt, COURT_CSS } from './storycourt.js?v=k75';
 
 const SAVE_KEY = 'lk-story';
 // the room the title plays (main.js builds the same one at boot: api.bootRoom)
@@ -184,6 +184,7 @@ const css = `
 .st-sp-go small { display: block; margin-top: 3px; font: 600 11px ui-monospace, monospace; letter-spacing: 0.1em; color: #cfc9dc; }
 .st-sp .st-sum { margin: 0 0 9px; color: #b9b4c6; text-shadow: 0 1px 4px #000; }
 .st-sp .st-foot { margin: 0; }
+.st-cred { display: inline-block; margin-top: 7px; padding: 4px 10px; color: #8a8798; font: 600 11px ui-monospace, monospace; letter-spacing: 0.14em; text-decoration: none; }
 @keyframes st-glow { from { box-shadow: 0 0 0 rgba(255,232,107,0); } to { box-shadow: 0 0 18px rgba(255,232,107,0.35); } }
 body.st-splash-on #hud, body.st-splash-on #pad, body.st-splash-on #panhand, body.st-splash-on .wing,
 body.st-splash-on #pops, body.st-splash-on #tags, body.st-splash-on .ctl { visibility: hidden; }
@@ -225,6 +226,10 @@ body.st-splash-on #pops, body.st-splash-on #tags, body.st-splash-on .ctl { visib
 .st-fl-rule { width: 46px; height: 1px; background: #3a3644; margin: 16px auto; }
 .st-fl-s { font: 600 12px ui-monospace, monospace; color: #9ad; line-height: 1.8; }
 .st-fl-s b { color: #ffd75e; font-weight: 600; }
+.st-fl-new { margin: 14px auto 0; padding: 8px 14px 9px; border: 1px solid #ff5a5a; border-radius: 12px; max-width: 300px;
+  font: 700 19px Georgia, 'Times New Roman', serif; color: #fff; }
+.st-fl-new b { display: block; font: 800 9.5px ui-monospace, monospace; letter-spacing: 0.2em; color: #ff8a8a; margin-bottom: 3px; }
+.st-fl-new small { display: block; font: italic 400 13.5px Georgia, 'Times New Roman', serif; color: #cfc9dc; margin-top: 2px; }
 
 /* during the run: a caption, and exhibits calling themselves out */
 #st-frame { position: fixed; left: 12px; top: calc(env(safe-area-inset-top, 8px) + 54px); z-index: 5; pointer-events: none; display: none;
@@ -307,6 +312,8 @@ export class Story {
   constructor(api) {
     this.api = api;
     this.cases = CASES; // (test hook: a driver may move a case's thresholds)
+    // a case with a named cast has as many cats as its cast
+    for (const c of this.cases) if (c.cast) c.cats = c.cast.length;
     this.save = loadSave();
     this.screen = 'splash'; // splash | docket | testimony | flashback | run | statement
     this.frozen = true; // main.js parks sim and renderer behind an opaque screen
@@ -352,6 +359,23 @@ export class Story {
   }
 
   unlocked(i) { return i === 0 || (this.save.stars[this.cases[i - 1].id] || 0) >= 1; }
+
+  // -- the lineup ---------------------------------------------------------------
+  kindName(id) { return this.api.kindName?.(id) || KIND_NOTES[id]?.name || KIND_NOTES[0].name; }
+
+  // "2 cats", or for a mixed cast "House Cat · Springs" (two of a kind: "2 House Cats")
+  lineup(c) {
+    if (!c.cast || c.cast.every((k) => !k)) return `${c.cats} cat${c.cats > 1 ? 's' : ''}`;
+    const n = new Map();
+    for (const k of c.cast) n.set(k, (n.get(k) || 0) + 1);
+    return [...n].map(([k, q]) => (q > 1 ? `${q} ${esc(this.kindName(k))}s` : esc(this.kindName(k)))).join(' &middot; ');
+  }
+
+  // the kinds on this case's lineup that the player has not been dealt before
+  newKinds(c) {
+    const seen = this.save.kinds || [];
+    return [...new Set(c.cast || [])].filter((k) => k && !seen.includes(k));
+  }
 
   // three dollar thresholds, or null for a room with nothing in it
   thresholds(c) {
@@ -425,6 +449,7 @@ export class Story {
         <button class="st-sp-go" id="st-go">${go[0]}<small>${go[1]}</small></button>
         <div class="st-foot">${nc || !begun ? '<button class="st-btn dim sm" id="st-dk">The docket</button>' : ''}
           <button class="st-btn dim sm" id="st-career">Career</button><button class="st-btn dim sm" id="st-free">Free Play</button><button class="st-btn dim sm" id="st-lab">Cat Lab</button></div>
+        <a class="st-cred" href="credits.html">Credits</a>
       </div>`);
     this.screen = 'splash';
     cueLoop('murmur', false);
@@ -502,7 +527,7 @@ export class Story {
         <div class="st-no"><span>No. ${c.no}</span>${locked ? '<span class="st-seal">SEALED</span>' : `<span class="st-stars">${starRow(st)}</span>`}</div>
         ${c.title ? `<span class="st-tag">${esc(c.title.toUpperCase())}</span> ` : ''}${i === next ? '<span class="st-tag nx">NEXT HEARING</span>' : ''}
         <div class="st-cap"><i>Claim of</i> ${esc(this.claimOf(c).replace(/^Claim of /, ''))}</div>
-        <div class="st-meta">Exhibit ${c.exhibit} &middot; ${esc(c.place)} &middot; ${c.cats} cat${c.cats > 1 ? 's' : ''}${c.classAction ? ' &middot; class action' : ''}</div>
+        <div class="st-meta">Exhibit ${c.exhibit} &middot; ${esc(c.place)} &middot; ${this.lineup(c)}${c.classAction ? ' &middot; class action' : ''}</div>
         ${locked ? (this.unlocked(i - 1) ? '<div class="st-claim">Establish damages in the case above to unseal this one.</div>' : '') : `<div class="st-claim">&ldquo;${esc(c.claim)}&rdquo;</div>
         <div class="st-best">${best ? `established ${usd(best)}` : 'not yet heard'}<span>${thr}</span></div>`}
       </button>`;
@@ -639,7 +664,8 @@ export class Story {
       <div class="st-fl-d">${esc(c.when)} &middot; ${esc(c.time)}</div>
       <div class="st-fl-p">Exhibit ${c.exhibit} &middot; ${esc(c.place)}, ${esc(c.address)}</div>
       <div class="st-fl-rule"></div>
-      <div class="st-fl-s">${thr ? `${thr}<br>` : ''}three minutes &middot; ${c.cats} cat${c.cats > 1 ? 's' : ''}</div>
+      <div class="st-fl-s">${thr ? `${thr}<br>` : ''}three minutes &middot; ${this.lineup(c)}</div>
+      ${this.newKinds(c).map((k) => `<div class="st-fl-new"><b>NEW ON THE LINEUP</b>${esc(this.kindName(k))}<small>${esc(KIND_NOTES[k]?.does || '')}</small></div>`).join('')}
     </div>`;
     document.body.appendChild(card);
     void card.offsetWidth;
@@ -647,7 +673,7 @@ export class Story {
     setTimeout(() => {
       if (this.flash !== card || this.screen !== 'flashback') return;
       this.ov.style.display = 'none';
-      this.shell.load(c.room, c.cats);
+      this.shell.load(c.room, c.cast || c.cats);
       // HOOK (presentation), start of a flashback: how the level is staged
       // — e.g. the room as a scale model on the evidence table, tagged
       // with this case's exhibit letter. A no-op until main.js passes a
@@ -672,6 +698,8 @@ export class Story {
 
   beginRun() {
     const c = this.cases[this.ci], d = this.api.damages;
+    const fresh = this.newKinds(c);
+    if (fresh.length) { this.save.kinds = [...(this.save.kinds || []), ...fresh]; this.persist(); }
     this.inventories.set(c.id, d.inventory());
     // anything a wandering cat did while the card was up is not on the record
     this.cursor = d.count();
@@ -712,7 +740,9 @@ export class Story {
     if (this.screen === 'flashback' && !this.frozen) {
       // hold the card until the room has had frames to build its meshes
       this.framesUp += 1;
-      if (this.framesUp >= 3 && performance.now() - this.flashAt > this.cardMs) this.beginRun();
+      // a card that introduces a kind of cat is held long enough to read it
+      const hold = this.cardMs && this.newKinds(this.cases[this.ci]).length ? this.cardMs + 1800 : this.cardMs;
+      if (this.framesUp >= 3 && performance.now() - this.flashAt > hold) this.beginRun();
       return;
     }
     if (this.shell.state !== 'run') return;
