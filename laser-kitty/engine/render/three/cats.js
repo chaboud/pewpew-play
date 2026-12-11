@@ -16,9 +16,9 @@
 // distance per frame times sixty, which is right at 60 fps and runs fast
 // at any lower frame rate; here it is distance over the frame's seconds.
 import * as THREE from 'three';
-import { F, catState, catAct } from '../../seam.js?v=k77';
-import { CatRig } from '../../../catrig.js?v=k77';
-import { ramp } from './textures.js?v=k77';
+import { F, catState, catAct } from '../../seam.js?v=k78';
+import { CatRig } from '../../../catrig.js?v=k78';
+import { ramp } from './textures.js?v=k78';
 
 const COATS = [0xff9d45, 0x8a8f9e, 0xf5f0e6, 0x3d3a45]; // orange, grey, cream, black
 const DARKS = [0xd97f2e, 0x6b7080, 0xd8cfc0, 0x2a2830];

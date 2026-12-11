@@ -26,11 +26,11 @@
 // medal toasts use is where exhibits call themselves out, and the two
 // modes keep separate saves ('lk-story' here, 'lk-career' there).
 
-import { RunShell, IN_APP } from './run.js?v=k77';
-import { CASES, PROCEEDING, COURT, SPEAKERS, NO_STARS, EMPTY_ROOM, KIND_NOTES } from './storycases.js?v=k77';
-import { buildCourt, COURT_CSS } from './storycourt.js?v=k77';
+import { RunShell, IN_APP } from './run.js?v=k78';
+import { CASES, PROCEEDING, COURT, SPEAKERS, NO_STARS, EMPTY_ROOM, KIND_NOTES } from './storycases.js?v=k78';
+import { buildCourt, COURT_CSS } from './storycourt.js?v=k78';
 // the leaderboard, when there is one (board.js; nothing shows while there is not)
-import { boardUrl, groupCode, submitRun, fetchBoard, savedInitials } from './board.js?v=k77';
+import { boardUrl, groupCode, submitRun, fetchBoard, savedInitials } from './board.js?v=k78';
 
 const SAVE_KEY = 'lk-story';
 // the room the title plays (main.js builds the same one at boot: api.bootRoom)
@@ -178,7 +178,10 @@ const css = `
 #st-ov.splash.curtain::before { opacity: 1; transition: none; }
 .st-sp { position: relative; width: min(560px, 100vw); padding: 0 16px; box-sizing: border-box; text-align: center; }
 .st-sp-top { padding-top: min(4vh, 26px); }
-.st-sp .st-h1 { font-size: clamp(46px, 15vw, 76px); margin: 8px 0 6px; text-shadow: 0 3px 18px rgba(0,0,0,0.75); }
+/* one line, on a phone's own Georgia: the lettering is about 6.6 em wide
+   in Georgia Bold (measured off an iOS simulator's screenshot, where 15vw
+   wrapped it onto two lines and into the art) */
+.st-sp .st-h1 { font-size: clamp(36px, 13vw, 76px); white-space: nowrap; margin: 8px 0 6px; text-shadow: 0 3px 18px rgba(0,0,0,0.75); }
 .st-sp-tag { font: italic 400 16px/1.4 Georgia, 'Times New Roman', serif; color: #e6e2f0; text-shadow: 0 2px 8px #000; }
 .st-sp-go { display: block; width: 100%; margin: 0 0 9px; padding: 14px 16px 13px; border-radius: 14px; border: 1px solid #ffe86b;
   background: rgba(60,52,20,0.72); color: #ffe86b; font-weight: 700; font-size: 19px; letter-spacing: 0.01em;

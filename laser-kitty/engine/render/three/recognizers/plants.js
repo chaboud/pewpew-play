@@ -4,8 +4,8 @@
 // is five clay slabs the sim can knock apart, with clods of dirt in it and
 // a trunk with a leafy crown standing in them.
 import * as THREE from 'three';
-import { CLS, SHAPE } from '../../../seam.js?v=k77';
-import { part, near, roughen } from '../kit.js?v=k77';
+import { CLS, SHAPE } from '../../../seam.js?v=k78';
+import { part, near, roughen } from '../kit.js?v=k78';
 
 const q = (x) => Math.round(x * 1e4) / 1e4;
 

@@ -1,8 +1,8 @@
 // the TV tray (main.js meshFor: TV tray top, TV tray legs): a faux-wood
 // top with a raised lip, on crossed folding tubes drawn inside each leg
 // panel's volume.
-import { CLS } from '../../../seam.js?v=k77';
-import { part, near } from '../kit.js?v=k77';
+import { CLS } from '../../../seam.js?v=k78';
+import { part, near } from '../kit.js?v=k78';
 
 export const trayTop = {
   name: 'tv-tray-top',

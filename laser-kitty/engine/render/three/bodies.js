@@ -16,11 +16,11 @@
 //   Any other tombstone (a spark burning out, a spent drop) crumbles over
 //     CRUMBLE_S (crumble.js) instead of popping.
 import * as THREE from 'three';
-import { ROW, F, CLS, SHAPE, MAT, EV, evType, evProp, bornOf, decodePlan } from '../../seam.js?v=k77';
-import { recognize } from './recognizers/index.js?v=k77';
-import { genericParts, bodyColor } from './materials.js?v=k77';
-import { crumbleAt, CRUMBLE_S } from './crumble.js?v=k77';
-import { part } from './kit.js?v=k77';
+import { ROW, F, CLS, SHAPE, MAT, EV, evType, evProp, bornOf, decodePlan } from '../../seam.js?v=k78';
+import { recognize } from './recognizers/index.js?v=k78';
+import { genericParts, bodyColor } from './materials.js?v=k78';
+import { crumbleAt, CRUMBLE_S } from './crumble.js?v=k78';
+import { part } from './kit.js?v=k78';
 
 const _m = new THREE.Matrix4(), _w = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
 const _c = new THREE.Color();

@@ -15,7 +15,7 @@
 // are lifted out of main.js into a module that takes "where is body i" and
 // "what is body i made of" as functions, this file feeds it the frame's
 // events and both viewers sound the same.
-import { SfxEngine } from '../../sfx.js?v=k77';
+import { SfxEngine } from '../../sfx.js?v=k78';
 
 export class Sound {
   /** cfg: the shipping viewer's sound settings ({ sound, catVolume, fxVolume, catReal, recLevel }) */
@@ -38,7 +38,7 @@ export class Sound {
     const e = (this.engine = new SfxEngine(this.ac));
     e.master.gain.value = c.sound ? 0.7 : 0;
     e.setRoom(this.roomId);
-    e.loadWorker(new URL('../../sfxbank.worker.js?v=k77', import.meta.url));
+    e.loadWorker(new URL('../../sfxbank.worker.js?v=k78', import.meta.url));
     // the recordings: fetched and decoded in the background; until they are in, the bank plays
     if (this.samples) e.loadSamples(new URL('../../sounds/', import.meta.url).href);
     e.setLevel('cats', c.catVolume);

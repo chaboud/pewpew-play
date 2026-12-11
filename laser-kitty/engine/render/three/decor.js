@@ -11,7 +11,7 @@
 // and dartboard (8), the café's awning, string lights and window boxes (9),
 // and the newer rooms' own decor (rooms/*.js `decor`).
 import * as THREE from 'three';
-import { ramp } from './textures.js?v=k77';
+import { ramp } from './textures.js?v=k78';
 
 const toon = (color, opts = {}) => new THREE.MeshToonMaterial({ color, gradientMap: ramp, ...opts });
 

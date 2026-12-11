@@ -10,9 +10,9 @@
 // is its own geometry, as it is in the shipping viewer, so a floor of
 // shards costs the same draws in both.
 import * as THREE from 'three';
-import { parsePiece, cutPiece, hullGeometry } from '../../../shards.js?v=k77';
-import { MAT } from '../../seam.js?v=k77';
-import { ramp } from './textures.js?v=k77';
+import { parsePiece, cutPiece, hullGeometry } from '../../../shards.js?v=k78';
+import { MAT } from '../../seam.js?v=k78';
+import { ramp } from './textures.js?v=k78';
 
 const PALE = new THREE.Color(0xe8e0d2);
 

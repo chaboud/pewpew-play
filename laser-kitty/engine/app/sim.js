@@ -2,7 +2,7 @@
 // The only module in engine/ allowed to hold the wasm instance or call an
 // lk_* export (scripts/check-engine-deps.mjs). Everything it hands out is
 // rows, codes and numbers: the FrameState a render engine is given.
-import { ROW } from '../seam.js?v=k77';
+import { ROW } from '../seam.js?v=k78';
 
 const UTF8 = new TextDecoder();
 // lk_ledger_cause's codes, in the sim's order (main.js CAUSES)

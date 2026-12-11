@@ -4,10 +4,10 @@
 // The mapping is main.js's compact pad (its default): a centered island
 // whose near edge is an arc swept from a belly button below the screen and
 // whose far edge is the top of the room, not the top of the screen.
-import { norm, cross } from './camera.js?v=k77';
+import { norm, cross } from './camera.js?v=k78';
 
 export class LaserInput {
-  /** @param {HTMLElement} pad @param {HTMLElement} thumb @param {import('./camera.js?v=k77').RoomCamera} cam */
+  /** @param {HTMLElement} pad @param {HTMLElement} thumb @param {import('./camera.js?v=k78').RoomCamera} cam */
   constructor(pad, thumb, cam, { padScale = 0.5 } = {}) {
     this.pad = pad;
     this.thumb = thumb;

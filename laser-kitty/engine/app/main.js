@@ -8,14 +8,14 @@
 // shipping viewer's own modules (story.js, career.js, run.js), unchanged:
 // they talk to a viewer through an `api` object and four per-frame calls,
 // and this file gives them the same contract main.js does (see GAME below).
-import { loadCore, SimHost } from './sim.js?v=k77';
-import { RoomCamera } from './camera.js?v=k77';
-import { LaserInput, bindLook } from './input.js?v=k77';
-import { Attract } from './attract.js?v=k77';
-import { Sound } from './sound.js?v=k77';
-import { createEngine, ENGINES } from '../engines.js?v=k77';
-import { ROW, F, CLS, EV, evType, evChain, evProp } from '../seam.js?v=k77';
-import { mountNav } from '../../nav.js?v=k77';
+import { loadCore, SimHost } from './sim.js?v=k78';
+import { RoomCamera } from './camera.js?v=k78';
+import { LaserInput, bindLook } from './input.js?v=k78';
+import { Attract } from './attract.js?v=k78';
+import { Sound } from './sound.js?v=k78';
+import { createEngine, ENGINES } from '../engines.js?v=k78';
+import { ROW, F, CLS, EV, evType, evChain, evProp } from '../seam.js?v=k78';
+import { mountNav } from '../../nav.js?v=k78';
 
 // the app's room table: engine-neutral art hints a frontend may use.
 // (Rooms 10-12 keep theirs in rooms/*.js, which the app cannot import: see
@@ -92,7 +92,7 @@ const engineOpts = {
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
-const lk = await loadCore(new URL('../../lk_core.wasm?v=k77', import.meta.url));
+const lk = await loadCore(new URL('../../lk_core.wasm?v=k78', import.meta.url));
 const sim = new SimHost(lk);
 const cam = new RoomCamera();
 const input = new LaserInput($('pad'), $('thumb'), cam, { padScale: shipped.padScale });
@@ -176,10 +176,10 @@ if (PLAY_MODE) {
   };
   // loaded on demand: Free Play fetches neither mode, Career never fetches the courtroom
   if (qs.has('story')) {
-    const { Story } = await import('../../story.js?v=k77');
+    const { Story } = await import('../../story.js?v=k78');
     game = new Story(api);
   } else {
-    const { Career } = await import('../../career.js?v=k77');
+    const { Career } = await import('../../career.js?v=k78');
     game = new Career(api);
   }
 } else {

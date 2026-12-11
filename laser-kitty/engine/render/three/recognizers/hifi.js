@@ -2,8 +2,8 @@
 // woofer and tweeter cones on its front face; a glossy slab with knobs and
 // a lit display strip. "Front" is -z: the furniture faces the open side of
 // the diorama.
-import { CLS } from '../../../seam.js?v=k77';
-import { part, near } from '../kit.js?v=k77';
+import { CLS } from '../../../seam.js?v=k78';
+import { part, near } from '../kit.js?v=k78';
 
 export const speaker = {
   name: 'speaker',
