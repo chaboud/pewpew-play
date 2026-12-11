@@ -3,12 +3,12 @@
 // (-x) edge, a gasket line. Cabinet door: wood panel, a raised field and a
 // knob near the free edge (guessed from the door's place in the kitchen,
 // as main.js does — the stream does not say which side the hinge is).
-import { CLS } from '../../../seam.js?v=k64';
-import { part, near } from '../kit.js?v=k64';
+import { CLS } from '../../../seam.js?v=k77';
+import { part, near } from '../kit.js?v=k77';
 
 export const fridgeDoor = {
   name: 'fridge-door',
-  order: 1821,
+  ports: '1e1aff',
   match: (r) => r.cls === CLS.FURNITURE && r.shape === 0 && near(r.c, 0.015, 0.003) && near(r.a, 0.35, 0.01) && (near(r.b, 0.78, 0.01) || near(r.b, 0.22, 0.01)) && r.gloss >= 0.6,
   build: (r, k) => ({
     parts: [
@@ -21,7 +21,7 @@ export const fridgeDoor = {
 
 export const cabinetDoor = {
   name: 'cabinet-door',
-  order: 1833,
+  ports: '07ecfc',
   match: (r) => r.cls === CLS.FURNITURE && r.shape === 0 && near(r.c, 0.012, 0.003) && ((near(r.a, 0.19, 0.01) && near(r.b, 0.36, 0.01)) || (near(r.a, 0.24, 0.01) && near(r.b, 0.29, 0.01))) && near(r.gloss, 0.3, 0.05),
   build(r, k) {
     const leftHinged = r.px < -2.4 || Math.abs(r.px + 1.0) < 0.05 || (r.px > 1.2 && r.px < 1.6);

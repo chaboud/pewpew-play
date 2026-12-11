@@ -26,9 +26,11 @@
 // medal toasts use is where exhibits call themselves out, and the two
 // modes keep separate saves ('lk-story' here, 'lk-career' there).
 
-import { RunShell, IN_APP } from './run.js?v=k76';
-import { CASES, PROCEEDING, COURT, SPEAKERS, NO_STARS, EMPTY_ROOM, KIND_NOTES } from './storycases.js?v=k76';
-import { buildCourt, COURT_CSS } from './storycourt.js?v=k76';
+import { RunShell, IN_APP } from './run.js?v=k77';
+import { CASES, PROCEEDING, COURT, SPEAKERS, NO_STARS, EMPTY_ROOM, KIND_NOTES } from './storycases.js?v=k77';
+import { buildCourt, COURT_CSS } from './storycourt.js?v=k77';
+// the leaderboard, when there is one (board.js; nothing shows while there is not)
+import { boardUrl, groupCode, submitRun, fetchBoard, savedInitials } from './board.js?v=k77';
 
 const SAVE_KEY = 'lk-story';
 // the room the title plays (main.js builds the same one at boot: api.bootRoom)
@@ -292,6 +294,17 @@ body.st-splash-on #pops, body.st-splash-on #tags, body.st-splash-on .ctl { visib
   animation: st-ink 0.4s ease both; }
 .st-v-judge .st-line { font-size: 16px; min-height: 0; margin-top: 4px; }
 .st-v-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+/* the record: this case's board, and the three letters that go on it */
+.st-rec { margin: 10px auto 12px; width: min(330px, 100%); font: 600 12px ui-monospace, monospace; color: #a9a4b8; }
+.st-rec-h { letter-spacing: 0.14em; font-size: 10px; color: #7d7890; margin-bottom: 4px; }
+.st-rec-row { display: flex; gap: 8px; padding: 2px 0; }
+.st-rec-row .n { width: 26px; text-align: right; color: #7d7890; }
+.st-rec-row .i { letter-spacing: 0.2em; color: #e8e4f2; }
+.st-rec-row .d { margin-left: auto; color: #e8e4f2; }
+.st-rec-row.me .i, .st-rec-row.me .d { color: #7dffd0; }
+.st-rec-in { display: flex; gap: 8px; justify-content: center; align-items: center; margin-top: 6px; }
+.st-rec-in input { width: 74px; padding: 9px 6px; text-align: center; text-transform: uppercase; letter-spacing: 0.3em; border-radius: 8px; border: 1px solid #3a3644; background: #14121a; color: #fff; font: 700 16px ui-monospace, monospace; }
+.st-rec-msg { min-height: 15px; margin-top: 5px; font-size: 11px; color: #a9a4b8; }
 .st-v-btns .st-btn { padding: 11px 14px; }
 @media (min-width: 940px) and (min-height: 520px) {
   .st-stmt { flex-direction: row; align-items: stretch; justify-content: center; gap: 34px; }
@@ -714,6 +727,8 @@ export class Story {
     this.cursor = d.count();
     this.base = d.total();
     this.screen = 'run';
+    this.lastRun = null;
+    this.api.record?.go();
     this.shell.go();
     const card = this.flash;
     card.classList.add('out');
@@ -743,6 +758,9 @@ export class Story {
     if (whole !== this.hudWhole) { this.hudWhole = whole; this.hudText = usd(whole); }
     return this.hudText;
   }
+
+  // main.js holds the sim while the pause menu is up
+  get held() { return this.shell.state === 'paused'; }
 
   frame(dtMs) {
     if (this.screen === 'splash') return this.splashFrame();
@@ -834,6 +852,9 @@ export class Story {
     this.endFraming();
     this.shell.timerEl.textContent = '';
     const total = this.dollars;
+    // the evening as the sim saw it: what a board would re-simulate
+    // (ADR-0003). A promise of a file, or of null.
+    this.lastRun = this.api.record?.end({ mode: 'story', case: c.id, dollars: Math.round(total) }) ?? null;
     const thr = this.thresholds(c);
     const stars = this.starsFor(c, total);
     const prevBest = this.save.best[c.id] || 0, prevStars = this.save.stars[c.id] || 0;
@@ -914,8 +935,10 @@ export class Story {
           ${nextCase && this.unlocked(this.ci + 1) ? '<button class="st-btn" id="st-next">Next case &#9656;</button>' : ''}
           <button class="st-btn dim" id="st-docket">Docket</button>
         </div>
+        ${boardUrl() ? '<div class="st-rec" id="st-rec"></div>' : ''}
       </div>
     </div>`, true);
+    if (boardUrl()) this.showRecord(c, Math.round(total));
     // back in court: a double rap, the form, the adding machine down the
     // lines, the stamp as the stars land
     cue('gavel2');
@@ -928,6 +951,56 @@ export class Story {
     if (nx) nx.onclick = () => this.showTestimony(this.ci + 1);
   }
 
+  // The record: this case's board under the statement, and a way onto
+  // it. Three letters, no account. What is sent is the run itself, and
+  // the figure listed is the board's own after it has played the run
+  // back (ADR-0003); nothing here decides anything.
+  async showRecord(c, dollars) {
+    const el = this.ov.querySelector('#st-rec');
+    if (!el) return;
+    const here = () => this.screen === 'statement' && el.isConnected;
+    const file = await this.lastRun;
+    let mine = null; // the row this device just made
+    const draw = async (msg = '') => {
+      const b = await fetchBoard(c.id);
+      if (!here()) return;
+      const rows = (b.rows || []).map((r) => `<div class="st-rec-row${mine && r.id === mine.id ? ' me' : ''}"><span class="n">${r.rank}</span><span class="i">${esc(r.initials)}</span><span class="d">${usd(r.dollars)}</span></div>`).join('');
+      const off = b.status === 'unreachable' || b.status === 'slow-down';
+      el.innerHTML = `<div class="st-rec-h">${groupCode() ? 'THE RECORD &middot; A PRIVATE BOARD' : 'THE RECORD'} &middot; ${esc(c.place.toUpperCase())}</div>
+        ${off ? '' : rows || '<div class="st-rec-msg">Nothing entered yet.</div>'}
+        ${file && !mine && dollars > 0 && !off ? `<div class="st-rec-in"><input id="st-rec-i" maxlength="3" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Three initials" value="${esc(savedInitials())}"><button class="st-btn sm" id="st-rec-go">Enter ${usd(dollars)}</button></div>` : ''}
+        <div class="st-rec-msg">${off ? 'The Clerk&rsquo;s office is closed. The record will keep.' : msg}</div>`;
+      const go = el.querySelector('#st-rec-go'), inp = el.querySelector('#st-rec-i');
+      if (!go) return;
+      go.onclick = async () => {
+        const initials = inp.value.toUpperCase();
+        if (!/^[A-Z0-9]{3}$/.test(initials)) { el.querySelector('.st-rec-msg').textContent = 'Three letters, for the record.'; return; }
+        go.disabled = true;
+        inp.disabled = true;
+        el.querySelector('.st-rec-msg').textContent = 'The Clerk is reviewing the evening…';
+        const r = await submitRun(file, initials);
+        if (!here()) return;
+        if (r.status === 'listed') { mine = r; return draw(`Entered. No. ${r.rank} on the record.`); }
+        draw(RECORD_SAYS[r.reason] || RECORD_SAYS[r.status] || 'Not entered.');
+      };
+    };
+    draw();
+  }
+
   // test hook: fast-forward the clock
   skip(seconds) { this.shell.skip(seconds); }
 }
+
+// what the Clerk says when a run is not entered (the board's verdicts, board/board.mjs)
+const RECORD_SAYS = {
+  'not-a-best': 'Your earlier evening stands. It was worse for the claimant.',
+  'below-the-board': 'Noted, but not among the evenings the record keeps.',
+  'already-listed': 'That evening is already on the record.',
+  initials: 'The Clerk declines to enter those three letters.',
+  'other-sim': 'The record is being kept for a newer edition of the premises. Reload and try again.',
+  'no-sim-id': 'This copy of the game cannot sign its evenings.',
+  diverged: 'The Clerk played it back and got a different evening. Not entered.',
+  busy: 'The Clerk has a line. Try again in a moment.',
+  'slow-down': 'One at a time. Try again in a moment.',
+  unreachable: 'The Clerk’s office is closed. The record will keep.',
+};

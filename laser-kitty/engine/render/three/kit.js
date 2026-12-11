@@ -4,7 +4,7 @@
 // per instance (materials are white and the instance colour tints them,
 // which is what main.js's `map * color` did per mesh).
 import * as THREE from 'three';
-import { ramp, woodTex, fabricTex, glowTex } from './textures.js?v=k64';
+import { ramp, woodTex, fabricTex, glowTex, envCube } from './textures.js?v=k77';
 
 const q = (x) => Math.round(x * 1e4) / 1e4;
 
@@ -32,6 +32,9 @@ export function makeKit() {
     plane: (w, h) => g(`pl:${q(w)}:${q(h)}`, () => new THREE.PlaneGeometry(w, h)),
     torus: (r, t, rs, ts, arc = Math.PI * 2) => g(`tor:${q(r)}:${q(t)}:${rs}:${ts}:${q(arc)}`, () => new THREE.TorusGeometry(r, t, rs, ts, arc)),
     octa: (r) => g(`oct:${q(r)}`, () => new THREE.OctahedronGeometry(r)),
+    cone: (r, h, seg = 12, open = false) => g(`cone:${q(r)}:${q(h)}:${seg}:${open}`, () => new THREE.ConeGeometry(r, h, seg, 1, open)),
+    circle: (r, seg = 16) => g(`circ:${q(r)}:${seg}`, () => new THREE.CircleGeometry(r, seg)),
+    ring: (ri, ro, seg = 16) => g(`ring:${q(ri)}:${q(ro)}:${seg}`, () => new THREE.RingGeometry(ri, ro, seg)),
     capsule: (r, len) => g(`cap:${q(r)}:${q(len)}`, () => new THREE.CapsuleGeometry(r, len, 4, 10)),
     custom: (key, make) => g(key, make),
     // --- materials (white: the instance colour carries the hue) -----------
@@ -40,6 +43,12 @@ export function makeKit() {
     fabric: () => kit.toon({ map: fabricTex }),
     phong: (opts = {}) => m(`phong:${optKey(opts)}`, () => new THREE.MeshPhongMaterial({ color: 0xffffff, ...opts })),
     basic: (opts = {}) => m(`basic:${optKey(opts)}`, () => new THREE.MeshBasicMaterial({ color: 0xffffff, ...opts })),
+    // crystal optics (main.js crystalMat): a static baked cubemap bent
+    // through refraction mapping; the glint stays on the specular highlight
+    crystal: () => m('crystal', () => new THREE.MeshPhongMaterial({
+      color: 0xffffff, envMap: envCube(), refractionRatio: 0.92, combine: THREE.MixOperation, reflectivity: 0.75,
+      shininess: 160, specular: 0xffffff, transparent: true, opacity: 0.88,
+    })),
     // additive billboards (fixture glows, neon halos, sparks): instanced like
     // everything else; the instance colour is colour x opacity
     glowQuad: () => g('glowquad', () => new THREE.PlaneGeometry(1, 1)),
@@ -90,6 +99,18 @@ export function part(geom, mat, color, { p = null, r = null, s = null, cast = tr
   // unlit materials ignore shadows; under VSM a receiver is drawn into the shadow map too
   if (mat.isMeshBasicMaterial || mat.isShaderMaterial) { recv = false; cast = cast && !mat.transparent; }
   return { geom, mat, color: new THREE.Color(color), local, cast, recv, inst };
+}
+
+/** position-hashed radial displacement: yarn, plush, foliage, clods (main.js roughen). Hashing on position keeps UV-seam vertices together. */
+export function roughen(geo, amt) {
+  const p = geo.attributes.position;
+  for (let k = 0; k < p.count; k++) {
+    const h = Math.sin(p.getX(k) * 93.9 + p.getY(k) * 47.2 + p.getZ(k) * 71.7) * 43758.55;
+    const s = 1 + ((h - Math.floor(h)) * 2 - 1) * amt;
+    p.setXYZ(k, p.getX(k) * s, p.getY(k) * s, p.getZ(k) * s);
+  }
+  geo.computeVertexNormals();
+  return geo;
 }
 
 /** deterministic per-body hash in [0,1) (main.js: i * 2654435761) */

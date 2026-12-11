@@ -19,9 +19,9 @@
 // ?pose=jump plays the whole thing in a loop; __catlab.setAir(p | null).
 
 import * as THREE from 'three';
-import { CatRig, POSES, COAT_NAMES, KIND_NAMES } from './catrig.js?v=k76';
-import { MOOD_NAMES } from './catgen7.js?v=k76';
-import { mountNav } from './nav.js?v=k76';
+import { CatRig, POSES, COAT_NAMES, KIND_NAMES } from './catrig.js?v=k77';
+import { MOOD_NAMES } from './catgen7.js?v=k77';
+import { mountNav } from './nav.js?v=k77';
 mountNav({ right: '10px', top: '10px' });
 
 const params = new URLSearchParams(location.search);

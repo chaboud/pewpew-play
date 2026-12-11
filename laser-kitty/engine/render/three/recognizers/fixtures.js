@@ -2,14 +2,14 @@
 // is a light"; the dims pick the style — flush ceiling dome, pendant, shop
 // tube, wall sconce — and every one is a light candidate for the budget.
 import * as THREE from 'three';
-import { CLS } from '../../../seam.js?v=k64';
-import { part, near } from '../kit.js?v=k64';
+import { CLS } from '../../../seam.js?v=k77';
+import { part, near } from '../kit.js?v=k77';
 
 const WARM = 0xffd9a0;
 
 export default {
   name: 'fixture',
-  order: 2108,
+  ports: '124aa9',
   match: (r) => r.cls === CLS.STATIC && r.shape === 0 && near(r.gloss, 0.86, 0.005),
   build(r, k) {
     const glow = k.basic();

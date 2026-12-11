@@ -2,7 +2,9 @@
 // the vantage, the engine renders from the pose it is handed. The numbers
 // are main.js's (layoutRoom, resize, applyLook) so both viewers frame a
 // room identically: a fixed diorama vantage set back past the open front,
-// a bounded look, eased targets.
+// a bounded look, a bounded pan (the vantage slides on its own x/y plane
+// and never moves in z: a window across the front of the dollhouse, not an
+// orbit into it), a bounded zoom, eased targets.
 const H_FOV = 62 * (Math.PI / 180);
 const HOME_YAW = 0, HOME_PITCH = -0.26;
 const YAW_LIM = 0.9, PITCH_MIN = -0.8, PITCH_MAX = 0.15;
@@ -22,6 +24,14 @@ export class RoomCamera {
     this.yaw = this.yawT = HOME_YAW;
     this.pitch = this.pitchT = HOME_PITCH;
     this.zoom = this.zoomT = 1;
+    this.zoomHome = 1; // the zoom the room was framed at
+    this.panX = this.panXT = 0;
+    this.panY = this.panYT = 0;
+    this.panLimX = 1.6;
+    this.panYMin = -1.3; this.panYMax = 1.7;
+    this.back = 2.6;
+    this.top = 2.8; // the wall tops: the pad aims no higher
+    this.moves = 0; // how many times the player has moved the view (the first-run coach waits on it)
     this.w = 1; this.h = 1;
     this.shake = 0;
     this.bob = 0;
@@ -30,20 +40,43 @@ export class RoomCamera {
     this.fovY = 55;
   }
 
-  /** main.js layoutRoom: multi-storey rooms step back and up */
-  layout(roomId, hx, hz) {
+  /** main.js layoutRoom: multi-storey rooms step back and up; `top` is the highest static surface */
+  layout(roomId, hx, hz, top = 2.8) {
     const r = roomId | 0;
     const tall = r === 6 || r === 7;
-    this.eye = [0, r === 7 ? 3.6 : tall ? 2.8 : 2.0, -(hz + (r === 7 ? 10.5 : tall ? 5.4 : 2.6))];
-    this.focusD = hz + (r === 7 ? 10.4 : tall ? 5.3 : 2.5);
+    this.back = r === 7 ? 10.5 : tall ? 5.4 : 2.6;
+    this.eye = [0, r === 7 ? 3.6 : tall ? 2.8 : 2.0, -(hz + this.back)];
+    this.focusD = hz + this.back - 0.1;
+    this.panLimX = hx * (r === 7 ? 0.8 : 0.55);
+    this.panYMin = tall ? -2.4 : -1.3;
+    this.panYMax = r === 7 ? 21.6 : tall ? 3.6 : r === 8 ? 2.6 : 1.7; // tower: pan to floor 9
+    this.top = top;
+    this.zoomHome = 1;
     this.home();
   }
 
   home() {
     this.yaw = this.yawT = HOME_YAW;
     this.pitch = this.pitchT = HOME_PITCH;
-    this.zoom = this.zoomT = 1;
+    this.zoom = this.zoomT = this.zoomHome;
+    this.panX = this.panXT = 0;
+    this.panY = this.panYT = 0;
     this.fov();
+  }
+
+  /** slide the vantage (world metres on its own plane), clamped to the room */
+  pan(dx, dy) {
+    this.panXT = Math.max(-this.panLimX, Math.min(this.panLimX, this.panXT + dx));
+    this.panYT = Math.max(this.panYMin, Math.min(this.panYMax, this.panYT + dy));
+  }
+
+  /** world metres one screen pixel spans at the focus plane */
+  metresPerPixel() { return (2 * Math.tan((this.fovY * Math.PI) / 360) * this.focusD) / this.h; }
+
+  /** point the look so that `dir` (a unit forward) is where it faces, within the limits */
+  lookAlong(f) {
+    this.pitchT = Math.max(PITCH_MIN, Math.min(PITCH_MAX, Math.asin(Math.max(-0.99, Math.min(0.99, f[1])))));
+    this.yawT = Math.max(-YAW_LIM, Math.min(YAW_LIM, Math.atan2(f[0], f[2])));
   }
 
   setViewport(w, h) { this.w = w; this.h = h; this.fov(); }
@@ -79,10 +112,12 @@ export class RoomCamera {
     const ea = 1 - Math.exp(-dtMs / 110);
     this.yaw += (this.yawT - this.yaw) * ea;
     this.pitch += (this.pitchT - this.pitch) * ea;
+    this.panX += (this.panXT - this.panX) * ea;
+    this.panY += (this.panYT - this.panY) * ea;
     if (Math.abs(this.zoomT - this.zoom) > 0.0004) { this.zoom += (this.zoomT - this.zoom) * ea; this.fov(); }
     this.bob = Math.sin(nowMs * 0.0006) * 0.012;
     const s = this.shake;
-    this.pos = [this.eye[0] + (rnd() - 0.5) * s * 0.06, this.eye[1] + this.bob + (rnd() - 0.5) * s * 0.05, this.eye[2]];
+    this.pos = [this.eye[0] + this.panX + (rnd() - 0.5) * s * 0.06, this.eye[1] + this.panY + this.bob + (rnd() - 0.5) * s * 0.05, this.eye[2]];
     this.fwd = [Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch)];
     this.shake *= 0.85;
     if (this.shake < 0.02) this.shake = 0;
@@ -97,6 +132,10 @@ export class RoomCamera {
 
   pose() {
     return { pos: [...this.pos], fwd: [...this.fwd], fovY: this.fovY, aspect: this.w / this.h, near: 0.1, far: 50 };
+  }
+
+  /** how much closer than the room's home framing the view is zoomed */
+  page() { return this.zoom / this.zoomHome;
   }
 
   /** world ray through a screen pixel */
@@ -141,4 +180,4 @@ export class RoomCamera {
   }
 }
 
-export { sub, dot, norm };
+export { sub, dot, norm, cross };

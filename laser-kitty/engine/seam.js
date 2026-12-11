@@ -6,7 +6,8 @@
 // handed a RoomInfo when a room is built and a FrameState every frame, and
 // it may not reach for anything else — not the wasm, not the DOM's input,
 // not the settings. scripts/check-engine-deps.mjs enforces it. A Unity (or
-// Godot) frontend implements the same five calls over the same rows.
+// Godot) frontend implements the same five calls over the same rows (and,
+// optionally, `present`: how the room is staged).
 //
 // This file is engine-neutral on purpose: no three, no DOM, no wasm. It is
 // constants, pure decoders and the JSDoc shapes of the contract.
@@ -26,12 +27,12 @@ export const F = {
 };
 /** body classes. 4 is a tombstone (the record died: shattered, burnt out) — its row is zeroed */
 export const CLS = { STATIC: 0, FURNITURE: 1, PROP: 2, CAT: 3, TOMBSTONE: 4 };
-/** shape 0 box half-extents a,b,c; 1 sphere r=a; 2 capsule half-length a, radius b */
-export const SHAPE = { BOX: 0, SPHERE: 1, CAPSULE: 2 };
+/** shape 0 box half-extents a,b,c; 1 sphere r=a; 2 capsule half-length a, radius b; 3 a piece of a broken thing (a convex hull: FrameState.piece) */
+export const SHAPE = { BOX: 0, SPHERE: 1, CAPSULE: 2, PIECE: 3 };
 /** lk_body_material bits */
 export const MAT = { PLAIN: 0, BRITTLE: 1, SOFT: 2, KIND_MASK: 3, ELECTRIC: 4, LIQUID: 8, PLUMBED: 16 };
 /** event types (code >>> 28) */
-export const EV = { CAT_STATE: 1, POUNCE: 2, TOPPLED: 3, BROKE: 4, SCRATCHED: 5, SEVERED: 6, LIGHT: 7, BONUS: 8 };
+export const EV = { CAT_STATE: 1, POUNCE: 2, TOPPLED: 3, BROKE: 4, SCRATCHED: 5, SEVERED: 6, LIGHT: 7, BONUS: 8, KNOCKED: 9 };
 /** lk_laser: [active, px,py,pz, nx,ny,nz, spill_r, intensity, visibility] */
 export const LASER = { ACTIVE: 0, PX: 1, PY: 2, PZ: 3, NX: 4, NY: 5, NZ: 6, SPILL: 7, INTENSITY: 8, VIS: 9 };
 
@@ -44,6 +45,20 @@ export const evChain = (code) => (code >> 25) & 0x7;
 export const bornOf = (flag) => ((flag | 0) >> 1) - 1;
 export const catState = (flag) => (flag | 0) & 15;
 export const catAct = (flag) => (flag | 0) >> 4;
+
+/**
+ * lk_break_shape's floats: what the sim will break a brittle body as
+ * (core/src/fracture.rs). form 0 a block, 1 a pane (thin along `axis`;
+ * `round` a disc), 2 turned about `axis` to `profile` ([radius, height from
+ * the centre] in metres, rising). A frontend draws an unrecognized brittle
+ * prop as this solid, not as its collision box.
+ */
+export function decodePlan(f) {
+  if (!f || !f.length) return null;
+  const profile = [];
+  for (let k = 0; k < (f[5] | 0); k++) profile.push([f[6 + 2 * k], f[7 + 2 * k]]);
+  return { form: f[0] | 0, axis: f[1] | 0, hollow: !!f[2], round: !!f[3], wall: f[4], profile };
+}
 
 /**
  * @typedef {Object} ClothPatch  a particle grid the engine draws as one sheet
@@ -68,6 +83,16 @@ export const catAct = (flag) => (flag | 0) >> 4;
  * @property {RoomLook} look
  * @property {ClothPatch[]} cloths
  * @property {number[]} rings  particle records that carry a curtain ring
+ * @property {number[]} cats   the kind of each cat, by ordinal (lk_cat_kind; 0 the House Cat)
+ * @property {number} top      the highest static surface, metres (the wall tops: rooms have no ceiling)
+ * @property {number} back     how far the vantage sits back from the open front, metres
+ */
+/**
+ * @typedef {Object} Presentation  how a level is staged (story mode's flashbacks); null hands the look back
+ * @property {string} [backdrop]  'stage' | 'court' | 'yard' | 'night'
+ * @property {string} [style]     'classic' | 'sketch' | 'ink'
+ * @property {number} [tiltShift]
+ * @property {string} [exhibit]   the letter on the evidence tag
  */
 /**
  * @typedef {Object} CameraPose  the app's camera rig, already eased
@@ -92,6 +117,9 @@ export const catAct = (flag) => (flag | 0) >> 4;
  * @property {number} dt       wall seconds since the last frame (clamped)
  * @property {number} time     wall seconds since boot
  * @property {number} ticks    sim ticks run for this frame
+ * @property {(i: number) => (Float32Array|null)} plan   lk_break_shape for body i (decodePlan), or null; fixed at a body's birth, so asked once
+ * @property {(i: number) => (Float32Array|null)} piece  lk_piece for body i (a shape-3 row: its root, cut planes and hull), or null
+ * @property {number} page     the camera's zoom against the room's home framing (1 at rest); drawn styles scale their paper by it
  */
 /**
  * @typedef {Object} EngineStats  one frame's cost, summed over every pass
@@ -109,6 +137,7 @@ export const catAct = (flag) => (flag | 0) >> 4;
  * @property {(w: number, h: number, dpr: number) => void} resize
  * @property {() => void} dispose
  * @property {() => EngineStats} stats
+ * @property {(p: Presentation|null) => void} [present]  optional: stage the room (an engine without it draws the plain room)
  */
 
 /** @param {any} e @returns {RenderEngine} */

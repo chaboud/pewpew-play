@@ -1,13 +1,13 @@
 // TVs (main.js meshFor @1123 and @1677): a bezel with an inset glossy
 // screen. Two signatures: the old x-thin set and the z-thin flatscreen.
-import { CLS } from '../../../seam.js?v=k64';
-import { part } from '../kit.js?v=k64';
+import { CLS } from '../../../seam.js?v=k77';
+import { part } from '../kit.js?v=k77';
 
 const screenMat = (k) => k.phong({ emissive: 0x11323e, shininess: 130, specular: 0xaaccdd });
 
 export const tv = {
   name: 'tv',
-  order: 1123,
+  ports: 'f0f28e',
   match: (r) => r.cls === CLS.PROP && r.a < 0.06 && r.b > 0.2,
   build: (r, k) => ({
     parts: [
@@ -19,7 +19,7 @@ export const tv = {
 
 export const flatscreen = {
   name: 'flatscreen',
-  order: 1677,
+  ports: '1353fb',
   match: (r) => r.cls === CLS.PROP && r.shape === 0 && r.c < 0.035 && r.a >= 0.2 && r.b >= 0.14,
   build: (r, k) => ({
     parts: [

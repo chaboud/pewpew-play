@@ -4,13 +4,13 @@
 // frame (`grow`); paw prints (0.74) are a separate reserved signature —
 // never inferred from dims (a puddle spawns print-sized and floods).
 import * as THREE from 'three';
-import { CLS, SHAPE } from '../../../seam.js?v=k64';
-import { part } from '../kit.js?v=k64';
-import { liquidColor } from './liquid.js?v=k64';
+import { CLS, SHAPE } from '../../../seam.js?v=k77';
+import { part } from '../kit.js?v=k77';
+import { liquidColor } from './liquid.js?v=k77';
 
 export default {
   name: 'paint',
-  order: 968,
+  ports: 'd41d70',
   match: (r) => r.cls === CLS.STATIC && r.shape === SHAPE.BOX && r.b < 0.004 && r.gloss > 0.7,
   build(r, k) {
     const { color, clear } = liquidColor(r.tint);

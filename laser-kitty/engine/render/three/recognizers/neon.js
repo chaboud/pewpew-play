@@ -3,9 +3,9 @@
 // into the room or the text reads mirrored. A sign hung in the room (not on
 // a wall) gets chains; every third sign flickers like a tired tube.
 import * as THREE from 'three';
-import { CLS } from '../../../seam.js?v=k64';
-import { part } from '../kit.js?v=k64';
-import { neonAtlas, NEON_GLOW, ATLAS } from '../art/neon.js?v=k64';
+import { CLS } from '../../../seam.js?v=k77';
+import { part } from '../kit.js?v=k77';
+import { neonAtlas, NEON_GLOW, ATLAS } from '../art/neon.js?v=k77';
 
 // every design in one atlas, one material, one batch: a sign picks its cell
 // per instance (aCell), so twenty signs are one draw, not twenty
@@ -24,7 +24,7 @@ function atlasMaterial() {
 
 export default {
   name: 'neon',
-  order: 2007,
+  ports: '105033',
   match: (r) => r.cls === CLS.STATIC && r.shape === 0 && r.gloss > 0.95 && Math.min(r.a, r.c) < 0.02 && r.b >= 0.1 && r.b <= 0.2 && Math.max(r.a, r.c) <= 0.45,
   build(r, k) {
     const along = Math.max(r.a, r.c);

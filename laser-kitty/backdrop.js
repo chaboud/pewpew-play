@@ -14,9 +14,9 @@
 // Builders are authored at living-room size and get R, the model's scale
 // against that room, so the tower and the bathroom frame alike.
 import * as THREE from 'three';
-import * as court from './backdrops/court.js?v=k76';
-import * as yard from './backdrops/yard.js?v=k76';
-import * as night from './backdrops/night.js?v=k76';
+import * as court from './backdrops/court.js?v=k77';
+import * as yard from './backdrops/yard.js?v=k77';
+import * as night from './backdrops/night.js?v=k77';
 
 export const BACKDROP_KINDS = [
   ['stage', 'Soundstage'],

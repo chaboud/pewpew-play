@@ -1,14 +1,17 @@
 // materials.js — the generic look: any body the recognizers don't claim is
-// drawn as its own collider (box / sphere / capsule) in a material picked
-// from the stream by an ordered rule table keyed on class, gloss, tint and
-// the material bits. The rules are main.js meshFor's fallback, in its
-// order; the material bits (lk_body_material) are new and only speak
-// where gloss is silent (rule 'glaze': a brittle prop with no optics of its
-// own reads glazed). One source of truth for how surfaces behave: the sim's optics.
+// drawn as a plain solid in a material picked from the stream by an ordered
+// rule table keyed on class, gloss and tint. The rules are main.js
+// meshFor's fallback, arm for arm and in its order (the parity audit,
+// scripts/engine/audit.mjs, compares them by name). The solid is the
+// collider, except for a brittle prop the sim has a break plan for: that is
+// drawn as the thing the sim will break it as (a turned profile, a disc),
+// because a vase the solver holds as a box is still a vase and its shards
+// are cut from this. One source of truth for how surfaces behave: the
+// sim's optics.
 import * as THREE from 'three';
-import { CLS, SHAPE, MAT } from '../../seam.js?v=k64';
-import { part, hash01 } from './kit.js?v=k64';
-import { floorTex, concreteTex, checkerTex, artTex } from './textures.js?v=k64';
+import { CLS, SHAPE } from '../../seam.js?v=k77';
+import { part, hash01, roughen } from './kit.js?v=k77';
+import { floorTex, concreteTex, checkerTex, artTex } from './textures.js?v=k77';
 
 /** main.js bodyColor: deterministic variety within each class palette */
 export function bodyColor(i, cls) {
@@ -23,18 +26,6 @@ export function bodyColor(i, cls) {
 export const tintHue = (tint) => (tint * 2.83) % 1;
 
 const FLOORS = { wood: floorTex, concrete: concreteTex, checker: checkerTex };
-
-/** position-hashed radial displacement: yarn, plush, foliage (main.js roughen) */
-function roughen(geo, amt) {
-  const p = geo.attributes.position;
-  for (let k = 0; k < p.count; k++) {
-    const h = Math.sin(p.getX(k) * 93.9 + p.getY(k) * 47.2 + p.getZ(k) * 71.7) * 43758.55;
-    const s = 1 + ((h - Math.floor(h)) * 2 - 1) * amt;
-    p.setXYZ(k, p.getX(k) * s, p.getY(k) * s, p.getZ(k) * s);
-  }
-  geo.computeVertexNormals();
-  return geo;
-}
 
 /**
  * The rule table. Each rule: when(row) -> bool, look(row, kit) -> {mat, color}.
@@ -64,9 +55,6 @@ export const RULES = [
   // not a fabric key: wooden chairs are scratchable too — tried, they went green.)
   { name: 'fabric', when: (r) => r.cls !== CLS.STATIC && r.gloss <= 0.1,
     look: (r, k) => ({ mat: fuzzy(r) ? k.toon() : k.fabric(), color: new THREE.Color().setHSL(tintHue(r.tint), 0.42, 0.46) }) },
-  // brittle props with no optics of their own: a glaze (new: the material bit)
-  { name: 'glaze', when: (r) => r.cls === CLS.PROP && (r.mat & MAT.KIND_MASK) === MAT.BRITTLE,
-    look: (r, k) => ({ mat: k.phong({ shininess: 60, specular: 0x8899aa }), color: bodyColor(r.i, r.cls) }) },
   { name: 'wood', when: (r) => r.cls === CLS.FURNITURE,
     look: (r, k) => ({ mat: k.wood(), color: bodyColor(r.i, r.cls) }) },
   { name: 'toon', when: () => true,
@@ -75,37 +63,59 @@ export const RULES = [
 
 const fuzzy = (r) => r.cls === CLS.PROP && r.shape === SHAPE.SPHERE && r.gloss <= 0.1;
 
-/** the collider's own geometry as a unit primitive + per-instance scale */
-function colliderPart(r, k, mat, color) {
+const q4 = (x) => Math.round(x * 1e4) / 1e4;
+
+/** the plan's profile turned inside the body's box (main.js turnedGeometry): a hollow thing is open at the lip and closed at the foot, a solid one closed at both */
+function turnedGeometry(plan, a, b, c) {
+  const pts = plan.profile.map(([r, y]) => new THREE.Vector2(Math.max(r, 0.0004), y));
+  if (plan.profile[0][0] > 0.001) pts.unshift(new THREE.Vector2(0.0004, plan.profile[0][1]));
+  const last = plan.profile[plan.profile.length - 1];
+  if (!plan.hollow && last[0] > 0.001) pts.push(new THREE.Vector2(0.0004, last[1]));
+  const h = [a, b, c];
+  const [u, v] = plan.axis === 0 ? [1, 2] : plan.axis === 1 ? [0, 2] : [0, 1];
+  const r = Math.max(h[u], h[v]);
+  const geo = new THREE.LatheGeometry(pts, r > 0.05 ? 20 : 14);
+  geo.scale(h[u] / r, 1, h[v] / r);
+  if (plan.axis === 0) geo.rotateZ(-Math.PI / 2);
+  else if (plan.axis === 2) geo.rotateX(Math.PI / 2);
+  return geo;
+}
+
+/** the body's solid: its break plan's shape if it has one, else the collider as a unit primitive + per-instance scale */
+function solidPart(r, k, mat, color, plan) {
   // tall thin statics (walls, partitions) neither cast nor receive: VSM at
   // grazing incidence paints variance blobs on big flat walls
   const cast = r.cls !== CLS.STATIC;
   const recv = !(r.cls === CLS.STATIC && r.b >= 0.8 && Math.min(r.a, r.c) <= 0.35);
-  if (r.shape === SHAPE.SPHERE) {
-    const geom = fuzzy(r)
-      ? k.custom('sph1:fuzzy', () => roughen(new THREE.SphereGeometry(1, 18, 14), 0.14))
-      : k.unitSphere(14, 12);
-    return part(geom, mat, color, { s: [r.a, r.a, r.a], cast, recv });
+  const as = (p, solid) => Object.assign(p, { solid });
+  if (plan && plan.form === 2) {
+    // two vases of one make share the geometry and so the batch
+    const key = `turned:${q4(r.a)}:${q4(r.b)}:${q4(r.c)}:${plan.axis}:${plan.hollow ? 1 : 0}:${plan.profile.map(([x, y]) => `${q4(x)},${q4(y)}`).join(';')}`;
+    // open at the lip: the inside shows
+    const m = plan.hollow && mat.side !== THREE.DoubleSide ? k.own(`2s:${mat.uuid}`, () => { const d = mat.clone(); d.side = THREE.DoubleSide; return d; }) : mat;
+    return as(part(k.custom(key, () => turnedGeometry(plan, r.a, r.b, r.c)), m, color, { cast, recv }), 'turned');
   }
-  if (r.shape === SHAPE.CAPSULE) return part(k.capsule(r.b, r.a * 2), mat, color, { cast, recv });
-  return part(k.unitBox(), mat, color, { s: [r.a * 2, r.b * 2, r.c * 2], cast, recv });
+  if (plan && plan.form === 1 && plan.round) {
+    const [rad, h2] = plan.axis === 0 ? [Math.max(r.b, r.c), r.a] : plan.axis === 1 ? [Math.max(r.a, r.c), r.b] : [Math.max(r.a, r.b), r.c];
+    return as(part(k.cyl(rad, rad, h2 * 2, 20), mat, color, { r: plan.axis === 0 ? [0, 0, Math.PI / 2] : plan.axis === 2 ? [Math.PI / 2, 0, 0] : null, cast, recv }), 'disc');
+  }
+  if (r.shape === SHAPE.SPHERE) {
+    // the fuzz is hashed on vertex position, so it is made at the body's own radius (as main.js does)
+    if (fuzzy(r)) return as(part(k.custom(`fuzzy:${q4(r.a)}`, () => roughen(new THREE.SphereGeometry(r.a, 18, 14), 0.14)), mat, color, { cast, recv }), 'fuzzy');
+    return as(part(k.unitSphere(14, 12), mat, color, { s: [r.a, r.a, r.a], cast, recv }), 'sphere');
+  }
+  if (r.shape === SHAPE.CAPSULE) return as(part(k.capsule(r.b, r.a * 2), mat, color, { cast, recv }), 'capsule');
+  return as(part(k.unitBox(), mat, color, { s: [r.a * 2, r.b * 2, r.c * 2], cast, recv }), 'box');
 }
 
-/** generic view: one part, the collider, in the first matching rule's material */
-export function genericParts(r, k, room) {
+/** generic view: one part, the body's solid, in the first matching rule's material. `plan` is the sim's break plan (seam.js decodePlan) or null. */
+export function genericParts(r, k, room, plan = null) {
   for (const rule of RULES) {
     if (!rule.when(r)) continue;
     const { mat, color } = rule.look(r, k, room);
-    const p = colliderPart(r, k, mat, color);
+    const p = solidPart(r, k, mat, color, plan);
     p.rule = rule.name;
     return [p];
   }
   return [];
-}
-
-/** a spawned piece wears its parent's dominant material and colour (shards look like what broke) */
-export function inheritedParts(r, k, parentMain) {
-  const p = colliderPart(r, k, parentMain.mat, parentMain.color);
-  p.rule = 'inherited';
-  return [p];
 }

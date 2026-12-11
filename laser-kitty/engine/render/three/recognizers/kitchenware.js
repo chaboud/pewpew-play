@@ -2,12 +2,12 @@
 // the cylinder family the kitchen and the bar are full of. Every mug in
 // every room upgrades at once — that is the point of a signature.
 import * as THREE from 'three';
-import { CLS } from '../../../seam.js?v=k64';
-import { part, near, hash01 } from '../kit.js?v=k64';
+import { CLS } from '../../../seam.js?v=k77';
+import { part, near, hash01 } from '../kit.js?v=k77';
 
 export const steelPot = {
   name: 'steel-pot',
-  order: 1871,
+  ports: '6378bc',
   match: (r) => r.cls === CLS.PROP && r.shape === 0 && near(r.a, 0.055, 0.003) && near(r.b, 0.045, 0.004) && near(r.c, 0.055, 0.003) && r.gloss > 0.5,
   build(r, k) {
     const parts = [part(k.cyl(r.a * 1.05, r.a * 0.95, r.b * 2, 14), k.phong({ shininess: 110, specular: 0xffffff }), 0xc8ccd4)];
@@ -18,7 +18,7 @@ export const steelPot = {
 
 export const mug = {
   name: 'mug',
-  order: 2663,
+  ports: '07498b',
   match: (r) => r.cls === CLS.PROP && r.shape === 0 && near(r.a, 0.035, 0.0025) && near(r.b, 0.045, 0.002) && near(r.c, 0.035, 0.0025) && r.gloss >= 0.5,
   build(r, k) {
     const col = new THREE.Color().setHSL(hash01(r.i), 0.45, 0.55);
@@ -33,7 +33,7 @@ export const mug = {
 
 export const plate = {
   name: 'plate',
-  order: 2673,
+  ports: 'fae761',
   match: (r) => r.cls === CLS.PROP && r.shape === 0 && Math.abs(r.a - r.c) < 0.002 && r.a >= 0.04 && r.a <= 0.085 && r.b >= 0.006 && r.b <= 0.016 && r.gloss >= 0.6,
   build(r, k) {
     const pcol = r.tint !== undefined && r.tint < 0.7 ? 0xb9bfc8 : 0xeceae4;

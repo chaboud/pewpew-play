@@ -2,22 +2,25 @@
 // seen and kept by index (records are never reused: a shattered body is a
 // tombstone row forever, a severed board keeps its record and its view).
 // A view is a list of instanced parts; its transform comes from the row.
+// The one exception is a piece of a broken thing (a shape-3 row): it is cut
+// from its root's own art (shards.js) and is an Object3D of its own.
 //
 // Destruction, renderer-side only (the sim is never asked or changed):
-//   Broke (4) on a body now tombstoned — a shatter: the body crumbles over
-//     CRUMBLE_S (crumble.js), dust puffs at the break, crumbs fly and
-//     settle (debris.js); the sim's own pieces wear the parent's material
-//     and grow the last of the way in. Broke on a live body is a spill.
+//   Broke (4) on a body now tombstoned — a shatter. A brittle body is gone
+//     at once and its pieces, cut from it, stand where it stood (the
+//     shipping viewer's swap); dust puffs at the break and crumbs fly and
+//     settle (debris.js). Broke on a live body is a spill.
 //   Severed (6) — a compound came apart: its boards leave whole (they are
 //     real sim bodies and their views draw on), splinters fly off every
 //     member, a cloud rolls off the wreck, its fixtures go dark.
-//   Any other tombstone (a spark burning out, a spent drop) crumbles too.
+//   Any other tombstone (a spark burning out, a spent drop) crumbles over
+//     CRUMBLE_S (crumble.js) instead of popping.
 import * as THREE from 'three';
-import { ROW, F, CLS, SHAPE, EV, evType, evProp, bornOf } from '../../seam.js?v=k64';
-import { recognize } from './recognizers/index.js?v=k64';
-import { genericParts, inheritedParts } from './materials.js?v=k64';
-import { crumbleAt, growAt, CRUMBLE_S, GROW_S } from './crumble.js?v=k64';
-import { part } from './kit.js?v=k64';
+import { ROW, F, CLS, SHAPE, MAT, EV, evType, evProp, bornOf, decodePlan } from '../../seam.js?v=k77';
+import { recognize } from './recognizers/index.js?v=k77';
+import { genericParts, bodyColor } from './materials.js?v=k77';
+import { crumbleAt, CRUMBLE_S } from './crumble.js?v=k77';
+import { part } from './kit.js?v=k77';
 
 const _m = new THREE.Matrix4(), _w = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3();
 const _c = new THREE.Color();
@@ -37,20 +40,26 @@ class View {
     this.i = i;
     this.cls0 = r.cls;
     this.kind = 'generic';
+    this.ports = null; // the main.js branch a recognizer ported (the audit's key)
+    this.solid = null; // a generic view's solid: box | sphere | fuzzy | capsule | turned | disc | hull
     this.parts = [];
+    this.art = []; // what it is made of ({ geom, mat, color, local, cast }): kept after the parts are freed, so its pieces can be cut from it
+    this.object = null; // a cut piece: an Object3D of its own, not instances
+    this.matBits = 0;
+    this.gloss = r.gloss;
     this.main = null;
     this.anim = null;
     this.grow = null;
     this.generic = false;
     this.inherited = false;
     this.dims = [r.a, r.b, r.c];
+    this.dims0 = [r.a, r.b, r.c];
     this.ext = [r.shape === SHAPE.CAPSULE ? r.b : r.a, r.shape === SHAPE.CAPSULE ? r.a + r.b : r.b, r.shape === SHAPE.CAPSULE ? r.b : r.c];
     this.size = Math.max(...this.ext);
     this.shape = r.shape;
     this.last = { p: [r.px, r.py, r.pz], q: [0, 0, 0, 1] };
     this.vscale = [1, 1, 1];
     this.dying = -1; // seconds into the crumble, -1 alive
-    this.born = -1; // seconds into a spawned piece's grow-in, -1 done
     this.dead = false;
     this.broken = false;
     this.flagSeen = -1;
@@ -58,11 +67,10 @@ class View {
     this.dirty = true;
   }
 
-  /** the body's world matrix (with crumble / grow / puddle scale) into m */
+  /** the body's world matrix (with crumble / puddle scale) into m */
   world(m) {
     let s = 1, sag = 0;
     if (this.dying >= 0) { const k = crumbleAt(this.dying, this.size); s = k.scale; sag = k.sag; }
-    else if (this.born >= 0) s = growAt(this.born);
     _p.set(this.last.p[0], this.last.p[1] - sag, this.last.p[2]);
     _q.set(this.last.q[0], this.last.q[1], this.last.q[2], this.last.q[3]);
     _s.set(this.vscale[0] * s, this.vscale[1] * s, this.vscale[2] * s);
@@ -71,40 +79,71 @@ class View {
 }
 
 export class Bodies {
-  constructor({ scene, kit, batches, lighting, dust, debris, cloths }) {
-    Object.assign(this, { scene, kit, batches, lighting, dust, debris, cloths });
+  constructor({ scene, kit, batches, lighting, dust, debris, cloths, shards }) {
+    Object.assign(this, { scene, kit, batches, lighting, dust, debris, cloths, shards });
+    this.emitters = []; // views that light the haze and the light volume (neon)
     this.views = [];
     this.roomInfo = null;
     this.claims = new Map(); // recognizer / rule name -> bodies (the coverage audit)
   }
 
   room(info) {
+    for (const v of this.views) if (v && v.object) this.dropObject(v);
     this.views = [];
+    this.emitters = [];
     this.roomInfo = info;
     this.claims = new Map();
   }
 
-  build(i, rows, o, mats) {
-    const r = rowOf(rows, o, i, mats[i]);
+  dropObject(v) {
+    this.scene.remove(v.object);
+    v.object.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+    v.object = null;
+  }
+
+  build(i, rows, o, fs) {
+    const r = rowOf(rows, o, i, fs.materials[i]);
     const v = new View(i, r);
+    v.matBits = r.mat;
+    this.views[i] = v;
+    if (r.shape === SHAPE.PIECE) {
+      // never handed to the art as a new object: cut out of the thing it came from
+      const floats = fs.piece ? fs.piece(i) : null;
+      if (floats) {
+        const { obj } = this.shards.cut(floats, this.views, 2 * Math.max(r.a, r.b, r.c), bodyColor(i, CLS.PROP));
+        obj.matrixAutoUpdate = false;
+        this.scene.add(obj);
+        v.object = obj;
+        v.kind = 'piece';
+        v.inherited = true;
+        this.claims.set(v.kind, (this.claims.get(v.kind) || 0) + 1);
+        return v;
+      }
+    }
     const parent = r.cls === CLS.PROP ? bornOf(r.flag) : -1;
     const pv = parent >= 0 ? this.views[parent] : null;
     let made = null;
-    const rec = pv && pv.main ? null : recognize(r);
-    if (pv && pv.main) {
-      made = { parts: inheritedParts(r, this.kit, pv.main) };
-      v.kind = 'inherited';
-      v.inherited = true;
-      v.born = 0;
-    } else if (rec) {
+    const rec = recognize(r);
+    if (rec) {
       made = rec.build(r, this.kit, this.roomInfo);
       v.kind = rec.name;
+      v.ports = rec.ports;
     } else {
-      made = { parts: genericParts(r, this.kit, this.roomInfo) };
+      // a brittle prop no recognizer claims is drawn as the solid the sim will break it as
+      const plan = r.cls === CLS.PROP && r.shape === SHAPE.BOX && fs.plan ? decodePlan(fs.plan(i)) : null;
+      made = { parts: genericParts(r, this.kit, this.roomInfo, plan) };
       v.kind = made.parts[0] ? made.parts[0].rule : 'none';
+      v.solid = made.parts[0] ? made.parts[0].solid : null;
       v.generic = true;
     }
+    // a thing born of another (a clod out of a planter, a drop out of a
+    // glass) wears its parent's colour; sparks are their own light
+    if (pv && pv.art[0] && v.kind !== 'spark') {
+      for (const p of made.parts) p.color.copy(pv.art[0].color);
+      v.inherited = true;
+    }
     this.claims.set(v.kind, (this.claims.get(v.kind) || 0) + 1);
+    for (const p of made.parts) v.art.push({ geom: p.geom, mat: p.mat, color: p.color.clone(), local: p.local, cast: p.cast });
     // glows are parts too: additive billboards in one instanced batch
     const parts = [...made.parts];
     for (const g of made.glows || []) parts.push(part(this.kit.glowQuad(), this.kit.glow(), g.color, { p: g.p, s: [g.scale, g.scale, g.scale], cast: false, recv: false }));
@@ -114,6 +153,7 @@ export class Bodies {
       parts.push(part(this.kit.glowQuad(), this.kit.glow(), made.light.color, { s: [sc, sc, sc], cast: false, recv: false }));
       this.lighting.candidate(v, made.light);
     }
+    if (made.emitter) this.emitters.push({ view: v, color: new THREE.Color(made.emitter.color), strength: made.emitter.strength });
     let best = -1;
     for (const p of parts) {
       const batch = this.batches.get(p.geom, p.mat, p.cast, p.recv);
@@ -131,7 +171,6 @@ export class Bodies {
     v.anim = made.anim || null;
     v.grow = made.grow || null;
     if (v.grow === 'puddle') v.vscale = [r.a, 1, r.a];
-    this.views[i] = v;
     return v;
   }
 
@@ -148,6 +187,7 @@ export class Bodies {
       const o = p * ROW;
       if (t === EV.BROKE && rows[o] === CLS.TOMBSTONE) {
         // a shatter: the body is gone from the sim this tick; draw its going
+        if (!v.main) continue; // a piece breaking again: its own pieces are the picture
         const vol = v.ext[0] * v.ext[1] * v.ext[2] * 8;
         const n = Math.max(8, Math.min(26, Math.round(8 + Math.cbrt(vol) * 90)));
         this.debris.throwFrom(rows, count, v.last.p, _q.fromArray(v.last.q), v.ext, v.main.color, n, 0, p, 1);
@@ -160,7 +200,7 @@ export class Bodies {
         let cx = 0, cy = 0, cz = 0, n = 0, big = 0;
         for (let j = 0; j < count; j++) {
           const w = this.views[j];
-          if (!w || w.broken || w.cls0 !== CLS.FURNITURE || rows[j * ROW] !== CLS.PROP) continue;
+          if (!w || !w.main || w.broken || w.cls0 !== CLS.FURNITURE || rows[j * ROW] !== CLS.PROP) continue;
           const q = j * ROW;
           w.broken = true;
           this.recolor(w, CLS.PROP, rows[q + F.FLAG]); // its glows go dark
@@ -175,6 +215,7 @@ export class Bodies {
         if (n) this.dust.burst(cx / n, cy / n, cz / n, Math.min(0.3, Math.max(0.12, big * 0.3)), 0x9a8a74, 10, -10, 'cloud');
         effects.severs++;
       } else if (t === EV.TOPPLED) {
+        if (rows[o] === CLS.TOMBSTONE) continue;
         this.dust.burst(rows[o + F.PX], rows[o + F.PY], rows[o + F.PZ], Math.max(0.05, v.size * 0.6), 0xd8cfc0, 4);
       } else if (t === EV.SCRATCHED) {
         this.dust.burst(rows[o + F.PX], rows[o + F.PY] + v.ext[1] * 0.5, rows[o + F.PZ], 0.05, v.main ? v.main.color : 0xeeeeee, 4, -10, 'fluff');
@@ -189,12 +230,18 @@ export class Bodies {
       const cls = rows[o];
       let v = this.views[i];
       if (cls === CLS.TOMBSTONE) {
-        if (v && v.dying < 0 && !v.dead) { v.dying = 0; v.dead = true; }
+        if (v && !v.dead) {
+          v.dead = true;
+          // a brittle thing that shattered is replaced by pieces cut from
+          // it, in place: it goes at once. Everything else crumbles.
+          if (v.object || (v.matBits & MAT.KIND_MASK) === MAT.BRITTLE) this.remove(v);
+          else v.dying = 0;
+        }
         if (v && v.dying >= 0) this.crumbleStep(v, dt);
         continue;
       }
       if (cls === CLS.CAT || this.cloths.has(i)) continue;
-      if (!v) v = this.build(i, rows, o, materials);
+      if (!v) v = this.build(i, rows, o, fs);
       if (v.cls0 === CLS.FURNITURE && cls === CLS.PROP && !v.broken) { v.broken = true; this.recolor(v, cls, rows[o + F.FLAG]); }
       const L = v.last;
       const px = rows[o + F.PX], py = rows[o + F.PY], pz = rows[o + F.PZ];
@@ -205,7 +252,6 @@ export class Bodies {
       }
       const a = rows[o + F.A], b = rows[o + F.B], c = rows[o + F.C];
       if (a !== v.dims[0] || b !== v.dims[1] || c !== v.dims[2]) this.redim(v, a, b, c);
-      if (v.born >= 0) { v.born += dt; if (v.born >= GROW_S) v.born = -1; v.dirty = true; }
       const flag = rows[o + F.FLAG];
       if (flag !== v.flagSeen) { v.flagSeen = flag; this.recolor(v, cls, flag); }
       if (v.anim) this.animate(v, time);
@@ -224,9 +270,10 @@ export class Bodies {
     v.dirty = true;
   }
 
-  /** wear (furniture), scored lift (plain props), crumble fade, flicker */
+  /** wear (plain furniture), scored lift (plain props), crumble fade, flicker */
   recolor(v, cls, flag) {
-    const wear = cls === CLS.FURNITURE ? Math.min(3, flag | 0) : 0;
+    // main.js darkens and lifts only what it drew as one plain mesh
+    const wear = cls === CLS.FURNITURE && v.generic ? Math.min(3, flag | 0) : 0;
     const scored = cls === CLS.PROP && v.generic && !v.inherited && ((flag | 0) & 1) === 1;
     const fade = v.dying >= 0 ? crumbleAt(v.dying, v.size).fade : 0;
     for (const p of v.parts) {
@@ -256,6 +303,7 @@ export class Bodies {
 
   write(v) {
     v.world(_w);
+    if (v.object) { v.object.matrix.copy(_w); v.object.matrixWorldNeedsUpdate = true; }
     for (const p of v.parts) {
       _m.multiplyMatrices(_w, p.local);
       p.batch.set(p.slot, _m);
@@ -263,16 +311,29 @@ export class Bodies {
     v.dirty = false;
   }
 
+  /** the view leaves the picture; what it was made of (art) is kept for its pieces */
+  remove(v) {
+    for (const p of v.parts) p.batch.give(p.slot);
+    v.parts = [];
+    if (v.object) this.dropObject(v);
+    v.dying = -1;
+  }
+
   crumbleStep(v, dt) {
     v.dying += dt;
-    if (v.dying >= CRUMBLE_S) {
-      for (const p of v.parts) p.batch.give(p.slot);
-      v.parts = [];
-      v.dying = -1;
-      return;
-    }
+    if (v.dying >= CRUMBLE_S) { this.remove(v); return; }
     this.recolor(v, v.cls0, v.flagSeen);
     this.write(v);
+  }
+
+  /**
+   * Who drew each body, for the parity audit (scripts/engine/audit.mjs):
+   * b = the main.js branch id a recognizer ports, 'piece' for a body born
+   * of another, null for the material table; r = the table's rule; g = the
+   * solid it drew.
+   */
+  audit() {
+    return this.views.map((v) => (v ? { b: v.object ? 'piece' : v.ports, r: v.generic ? v.kind : null, g: v.solid, name: v.kind } : null));
   }
 
   census() {

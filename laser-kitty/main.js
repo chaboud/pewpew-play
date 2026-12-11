@@ -6,23 +6,26 @@ import * as THREE from './vendor/three.module.min.js';
 // specifiers to local vendor files — everything stays self-hosted)
 import { EffectComposer } from './vendor/EffectComposer.js';
 import { N8AOPass } from './vendor/N8AO.js';
-import { HazePass, GLOW_LAYER } from './haze.js?v=k76';
-import { LightVolume, installLightVolumeShading } from './lightvol.js?v=k76';
+import { HazePass, GLOW_LAYER } from './haze.js?v=k77';
+import { LightVolume, installLightVolumeShading } from './lightvol.js?v=k77';
 // presentation: the backdrop the room sits in, the drawing style, the
 // tilt-shift (looks.js). Story mode drives it through setPresentation.
-import { installPresentation, setPresentation, BACKDROP_KINDS, STYLE_KINDS } from './looks.js?v=k76';
+import { installPresentation, setPresentation, BACKDROP_KINDS, STYLE_KINDS } from './looks.js?v=k77';
 // cat v2: the rigged/skinned cat (CC-BY toon cat + procedural pose layer,
 // tuned in catlab.html). The glb only loads when the version is selected.
-import { CatRig, kindLook } from './catrig.js?v=k76';
-import { mountNav } from './nav.js?v=k76';
-import { SfxEngine, } from './sfx.js?v=k76';
-import { SIZES as SND_SIZES, SHATTER_SIZES, VOICE_SIZES } from './sfxbank.js?v=k76';
+import { CatRig, kindLook } from './catrig.js?v=k77';
+import { mountNav } from './nav.js?v=k77';
+import { SfxEngine, } from './sfx.js?v=k77';
+import { SIZES as SND_SIZES, SHATTER_SIZES, VOICE_SIZES } from './sfxbank.js?v=k77';
 // the newer rooms keep their look in their own module (rooms/*.js): this
 // file only asks "does this room's art want this body?" before its own
 // recognizer chain, so a room can be authored without touching meshFor
-import { ROOM_ART } from './rooms/index.js?v=k76';
+import { ROOM_ART } from './rooms/index.js?v=k77';
 // a piece of a broken thing is cut out of that thing's own art (shards.js)
-import { parsePiece, cutPiece, hullGeometry } from './shards.js?v=k76';
+import { parsePiece, cutPiece, hullGeometry } from './shards.js?v=k77';
+// a run as the sim saw it, tick by tick (replay.js): what a leaderboard
+// re-simulates instead of believing a number (ADR-0003)
+import { Recorder, OPS, encode as encodeRun } from './replay.js?v=k77';
 
 // the game modes (?story=1 the civil trial, ?play=1 Career): the
 // locked-down "actual game" over the same engine. null in Free Play —
@@ -34,6 +37,9 @@ let game = null;
 // drag, a pinch, the wheel, the handle: the first-run coach waits on it).
 let attract = null;
 let lookMoves = 0;
+// the recording of the sim now running, in the game modes (newSim starts
+// one; null in Free Play, where nothing is ever submitted)
+let rec = null;
 const ckCodes = [];
 
 const STATE_NAMES = ['IDLE', 'ALERT', 'STALK', 'WINDUP', 'POUNCE', 'RECOVER', 'BORED', 'ZOOMIES!', 'SEARCH', 'SWAT!'];
@@ -42,7 +48,7 @@ const STATE_TINT = [0x9aa0b0, 0xffe86b, 0xffb347, 0xc792ea, 0xff5a5a, 0x8fd18f, 
 const FLOATS_PER_BODY = 15; // [.., flag, gloss, tint_r] — sim optics drive materials
 const SEED = 42;
 
-const wasm = await WebAssembly.instantiateStreaming(fetch('lk_core.wasm?v=k76'), {});
+const wasm = await WebAssembly.instantiateStreaming(fetch('lk_core.wasm?v=k77'), {});
 const lk = wasm.instance.exports;
 
 // settings: build knobs (cats, weight) rebuild the sim; live knobs stream in
@@ -123,7 +129,22 @@ function newSim() {
   const [lo, hi] = roster();
   const s = lk.lk_new_roster(SEED, 0, cfg.cats, cfg.weight, cfg.room | 0, lo, hi);
   lk.lk_tune(s, cfg.strength, cfg.gravity, cfg.destruct);
+  rec = PLAY_MODE ? new Recorder({ seed: [SEED, 0], cats: cfg.cats | 0, weight: cfg.weight, room: cfg.room | 0, roster: [lo, hi], tune: [cfg.strength, cfg.gravity, cfg.destruct] }) : null;
   return s;
+}
+// which sim a recording is of: the wasm file's SHA-256. A board keeps one
+// wasm per version it still takes runs for. null where the page cannot
+// hash (no secure context).
+let simIdP = null;
+function simId() {
+  simIdP ??= (async () => {
+    try {
+      const buf = await (await fetch('lk_core.wasm?v=k77')).arrayBuffer();
+      const d = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+      return [...d].map((b) => b.toString(16).padStart(2, '0')).join('');
+    } catch { return null; }
+  })();
+  return simIdP;
 }
 let sim = newSim();
 let roomHX = 3, roomHZ = 3;
@@ -4240,7 +4261,7 @@ function sfxInit() {
   engine = new SfxEngine(ac);
   engine.master.gain.value = cfg.sound ? 0.7 : 0;
   engine.setRoom(cfg.room | 0);
-  engine.loadWorker(new URL('./sfxbank.worker.js?v=k76', import.meta.url));
+  engine.loadWorker(new URL('./sfxbank.worker.js?v=k77', import.meta.url));
   // the recordings (sounds/manifest.json): fetched and decoded in the
   // background; until they are in, and if they never arrive, the bank plays
   if (!/[?&]samples=0/.test(location.search)) engine.loadSamples(new URL('./sounds/', import.meta.url).href);
@@ -4868,6 +4889,7 @@ document.getElementById('dbg').addEventListener('click', () => {
   applyLookMode();
 });
 document.getElementById('toss').addEventListener('click', () => {
+  if (rec) rec.event(OPS.toss);
   lk.lk_cat_toss(sim); // edge-fall rescue: lob the cat back in over the front
   sfx.mrrow(); // startled protest
 });
@@ -5080,6 +5102,17 @@ const damages = {
       bootRoom: BOOT_ROOM,
       // what the player's hands are doing, for the first-run coach (run.js)
       input: () => ({ laser: dotActive, looks: lookMoves }),
+      // the run's recording: go() when the clock starts, end(claim) when
+      // it stops. end resolves to the run as a file (replay.js), or null
+      // if this was not a run a board could replay. The snapshot is taken
+      // before end returns; only the packing waits.
+      record: {
+        go: () => rec?.mark(),
+        end: (claim = {}) => {
+          const run = rec?.run({ ...claim, hash: [lk.lk_hash_lo(sim) >>> 0, lk.lk_hash_hi(sim) >>> 0] });
+          return run ? simId().then((id) => encodeRun({ ...run, sim: id })) : Promise.resolve(null);
+        },
+      },
       // story stages a flashback as a lettered exhibit on the evidence
       // table, in miniature; drawing style and the Classic dials keep
       // following the player's settings. null hands the look back.
@@ -5096,10 +5129,10 @@ const damages = {
     // loaded on demand: Free Play fetches neither mode, Career never
     // fetches the courtroom
     if (qs.has('story')) {
-      const { Story } = await import('./story.js?v=k76');
+      const { Story } = await import('./story.js?v=k77');
       game = new Story(api);
     } else {
-      const { Career } = await import('./career.js?v=k76');
+      const { Career } = await import('./career.js?v=k77');
       game = new Career(api);
     }
   } else {
@@ -5220,7 +5253,9 @@ function frame(now) {
   // perception sees continuous dot motion, not a park-then-teleport
   // (matters at ~20fps on a struggling phone, and for the headless
   // playtest driver at software-GL frame rates)
-  if (testHold) acc = 0; // a harness is stepping the sim itself
+  // a paused run holds the sim as well as the clock: a run is so many
+  // ticks, and a board counts them (ADR-0003)
+  if (testHold || (game && game.held)) acc = 0; // or a harness is stepping the sim itself
   const nTicks = Math.floor(acc / DT);
   let tickK = 0;
   while (acc >= DT) {
@@ -5234,6 +5269,7 @@ function frame(now) {
     let dz = prevRay.dz + (laserRay.dz - prevRay.dz) * f;
     const dl = Math.hypot(dx, dy, dz) || 1;
     dx /= dl; dy /= dl; dz /= dl;
+    if (rec) rec.push(rx, ry, rz, dx, dy, dz, dotActive);
     lk.lk_step(sim, rx, ry, rz, dx, dy, dz, dotActive ? 1 : 0);
     const n = lk.lk_event_count(sim);
     for (let i = 0; i < n; i++) {
@@ -5865,12 +5901,14 @@ window.__lk = {
       attached: !!(v >>> 31),
     }));
   },
-  fling: (rec, x, y, z) => lk.lk_fling(sim, rec, x, y, z),
+  // (a thrown or struck thing is not something a recording carries: the
+  // run stops being one a board would take)
+  fling: (i, x, y, z) => { rec?.taint(); lk.lk_fling(sim, i, x, y, z); },
   // break one thing with a chosen blow: a jump in velocity, m/s (a thing
   // breaks by itself past 1.6 over the Destruction setting). Returns the
   // number of pieces. piece(i) says what a piece is a piece of; brittle(i)
   // whether a body can still break.
-  strike: (rec, x, y, z) => lk.lk_strike(sim, rec, x, y, z),
+  strike: (i, x, y, z) => { rec?.taint(); return lk.lk_strike(sim, i, x, y, z); },
   // hold the dot on a world point, frame after frame, with the laser on
   // (no arguments: let go). Goes in as a ray, as the pad's does.
   aimWorld: (x, y, z) => { testAim = x === undefined ? null : [x, y, z]; dotActive = !!testAim; if (!testAim) aimScreen = null; },
@@ -5878,14 +5916,18 @@ window.__lk = {
   // and zoom limits (null hands the camera back); steps(n) runs the sim n
   // ticks at once with the laser off, dropping their events
   eye: (from, to, fov = 30) => { testEye = from ? { from, to, fov } : null; if (!testEye) resize(); applyLook(); },
-  steps: (n) => { for (let k = 0; k < n; k++) lk.lk_step(sim, 0, 1.25, -5.35, 0, 0, 1, 0); },
+  steps: (n) => { for (let k = 0; k < n; k++) { rec?.push(0, 1.25, -5.35, 0, 0, 1, 0); lk.lk_step(sim, 0, 1.25, -5.35, 0, 0, 1, 0); } },
+  // how the recording of the sim now running stands
+  recorded: () => rec && { n: rec.n, go: rec.go, events: rec.events.length, tainted: rec.tainted, over: rec.over },
+  // the last finished run as a file (story and Career keep it), base64
+  replay: async () => { const b = game?.lastRun && (await game.lastRun); if (!b) return null; let t = ''; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(t); },
   hold: (on = true) => { testHold = !!on; },
   piece: (rec) => meshes[rec]?.userData.piece ?? null,
   mesh: (rec) => meshes[rec] ?? null,
   brittle: (rec) => !!lk.lk_body_brittle(sim, rec),
   material: (rec) => lk.lk_body_material(sim, rec),
   plan: (rec) => breakShape(rec),
-  spin: (rec, x, y, z) => lk.lk_spin(sim, rec, x, y, z),
+  spin: (i, x, y, z) => { rec?.taint(); lk.lk_spin(sim, i, x, y, z); },
   row: (rec) => {
     const d = new Float32Array(lk.memory.buffer, lk.lk_render_data(sim), lk.lk_body_count(sim) * FLOATS_PER_BODY);
     return Array.from(d.slice(rec * FLOATS_PER_BODY, rec * FLOATS_PER_BODY + FLOATS_PER_BODY));

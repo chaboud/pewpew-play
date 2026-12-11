@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 
 export class Lighting {
-  constructor(scene, { budget = 8, shadows = 'soft' } = {}) {
+  constructor(scene, { budget = 8, shadows = 'soft', shadowStrength = 1 } = {}) {
     this.scene = scene;
     this.hemi = new THREE.HemisphereLight(0xfff1de, 0x51436a, 1.2);
     scene.add(this.hemi);
@@ -18,7 +18,8 @@ export class Lighting {
     this.sun.shadow.mapSize.set(lite ? 2048 : 4096, lite ? 2048 : 4096);
     this.sun.shadow.radius = lite ? 5 : 9;
     this.sun.shadow.blurSamples = lite ? 8 : 16;
-    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.bias = -0.0004; // VSM wants a much smaller bias
+    this.sun.shadow.intensity = shadowStrength;
     this.sun.shadow.camera.far = 14;
     scene.add(this.sun);
     scene.add(this.sun.target);
@@ -68,6 +69,14 @@ export class Lighting {
       if (hl > 0.4) p.off.set(-(wp[0] / hl) * 0.28, 0.06, -(wp[2] / hl) * 0.28);
       if (wp[1] > 2.2) p.off.y = -0.35;
     });
+  }
+
+  /** the lit fixtures as emitters for the haze and the light volume (main.js lightFrame: a point light's strength there is 0.35 of its intensity) */
+  emitters(out) {
+    for (const p of this.pool) {
+      if (!p.view || p.light.intensity <= 0) continue;
+      out.push({ pos: p.light.position, color: p.light.color, strength: p.light.intensity * 0.35 });
+    }
   }
 
   update(tmpM) {

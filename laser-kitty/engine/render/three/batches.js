@@ -41,6 +41,8 @@ export class Batch {
     m.receiveShadow = this.recv;
     // the room is always in view; instance bounds go stale as bodies move
     m.frustumCulled = false;
+    // a material may put its batch on an extra layer (the glow pass's sources)
+    if (this.mat.userData.layer != null) m.layers.enable(this.mat.userData.layer);
     if (this.mesh) {
       m.instanceMatrix.array.set(this.mesh.instanceMatrix.array.subarray(0, this.cap * 16));
       m.instanceColor.array.set(this.mesh.instanceColor.array.subarray(0, this.cap * 3));

@@ -102,6 +102,34 @@ export const fabricTex = makeCanvas(128, 128, (g) => {
 fabricTex.wrapS = fabricTex.wrapT = THREE.RepeatWrapping;
 fabricTex.repeat.set(2, 2);
 
+// crystal optics (main.js envCube): a STATIC procedural cubemap with
+// refraction mapping. A live CubeCamera would cost six scene renders a
+// frame; a tiny baked "room impression" (warm floor, dim walls, one bright
+// window streak) bent through CubeRefractionMapping reads as glass.
+let envCubeCache = null;
+export function envCube() {
+  if (envCubeCache) return envCubeCache;
+  const faces = [];
+  for (let f = 0; f < 6; f++) {
+    const c = document.createElement('canvas');
+    c.width = c.height = 32;
+    const g = c.getContext('2d');
+    const grad = g.createLinearGradient(0, 0, 0, 32);
+    if (f === 2) { grad.addColorStop(0, '#8d84a8'); grad.addColorStop(1, '#6b6288'); } // up: ceiling haze
+    else if (f === 3) { grad.addColorStop(0, '#7a5a40'); grad.addColorStop(1, '#5a4130'); } // down: warm floor
+    else { grad.addColorStop(0, '#6e6590'); grad.addColorStop(1, '#4a4260'); } // walls
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 32, 32);
+    if (f === 0) { g.fillStyle = '#ffe7c2'; g.fillRect(18, 6, 9, 14); } // the window streak, one face only
+    faces.push(c);
+  }
+  const t = new THREE.CubeTexture(faces);
+  t.mapping = THREE.CubeRefractionMapping;
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.needsUpdate = true;
+  return (envCubeCache = t);
+}
+
 // small deterministic canvas "paintings" keyed by body index
 export function artTex(i) {
   let s = (i * 2654435761) >>> 0;

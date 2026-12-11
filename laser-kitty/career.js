@@ -19,7 +19,7 @@
 // Thresholds are PROVISIONAL (marked in the wiki): tuned to feel, not
 // measurement. The founder playtests them down or up.
 
-import { RunShell } from './run.js?v=k76';
+import { RunShell } from './run.js?v=k77';
 
 const ROOMS = [
   { room: 0, name: 'Living Room', cats: 1, stars: [2000, 5000, 10000],
@@ -174,6 +174,9 @@ export class Career {
     }
     this.checkMedals();
   }
+
+  // main.js holds the sim while the pause menu is up
+  get held() { return this.shell.state === 'paused'; }
 
   frame(dtMs, obs) {
     if (this.state !== 'run' || !this.stats) return;

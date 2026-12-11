@@ -1,12 +1,12 @@
 // chandelier (main.js meshFor @1135): the sim's hub slab becomes a brass
 // ring, a stem, six candles with flames and crystal drops; it is lit.
 // The crystal is a plain glassy phong here (main.js bends a baked cubemap).
-import { CLS } from '../../../seam.js?v=k64';
-import { part, near } from '../kit.js?v=k64';
+import { CLS } from '../../../seam.js?v=k77';
+import { part, near } from '../kit.js?v=k77';
 
 export default {
   name: 'chandelier',
-  order: 1135,
+  ports: 'fecb4d',
   match: (r) => r.cls === CLS.STATIC && r.shape === 0 && r.py > 2 && near(r.a, 0.32, 0.01),
   build(r, k) {
     const brass = k.phong({ shininess: 90, specular: 0xffe8b0 });

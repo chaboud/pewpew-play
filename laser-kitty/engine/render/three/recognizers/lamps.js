@@ -1,13 +1,13 @@
 // lamps (main.js meshFor @2155 floor-lamp shade, @2165 table lamp): a
 // shade over a glowing core, and a pool of real light from the budget.
-import { CLS } from '../../../seam.js?v=k64';
-import { part, near } from '../kit.js?v=k64';
+import { CLS } from '../../../seam.js?v=k77';
+import { part, near } from '../kit.js?v=k77';
 
 const shadeMat = (k) => k.phong({ side: 2, shininess: 30 }); // DoubleSide
 
 export const floorLampShade = {
   name: 'floor-lamp',
-  order: 2155,
+  ports: '0f398f',
   match: (r) => r.cls === CLS.FURNITURE && r.shape === 0 && near(r.b, 0.1, 0.014) && Math.abs(r.a - r.c) < 0.005 && r.a >= 0.1 && r.a <= 0.13,
   build: (r, k) => ({
     parts: [
@@ -20,7 +20,7 @@ export const floorLampShade = {
 
 export const tableLamp = {
   name: 'table-lamp',
-  order: 2165,
+  ports: 'f77160',
   match: (r) => r.cls === CLS.PROP && r.shape === 0 && near(r.a, 0.05, 0.0025) && near(r.b, 0.09, 0.0035) && near(r.c, 0.05, 0.0025) && r.gloss < 0.6,
   build: (r, k) => ({
     parts: [

@@ -1,12 +1,12 @@
 // windows (main.js meshFor @2039): frame, warm daylight panes, muntins; the
 // thin axis picks the wall. Panes sit just outside the frame slab on both
 // faces — centred inside it they vanish (screenshot-caught in main.js).
-import { CLS } from '../../../seam.js?v=k64';
-import { part } from '../kit.js?v=k64';
+import { CLS } from '../../../seam.js?v=k77';
+import { part } from '../kit.js?v=k77';
 
 export default {
   name: 'window',
-  order: 2039,
+  ports: '00a4ff',
   match: (r) => r.cls === CLS.STATIC && r.shape === 0 && r.gloss > 0.85 && Math.min(r.a, r.c) < 0.02 && r.b >= 0.14 && r.b <= 0.5 && Math.max(r.a, r.c) >= 0.14 && Math.max(r.a, r.c) <= 0.6,
   build(r, k) {
     const along = Math.max(r.a, r.c);
