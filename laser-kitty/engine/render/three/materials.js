@@ -9,9 +9,9 @@
 // are cut from this. One source of truth for how surfaces behave: the
 // sim's optics.
 import * as THREE from 'three';
-import { CLS, SHAPE } from '../../seam.js?v=k78';
-import { part, hash01, roughen } from './kit.js?v=k78';
-import { floorTex, concreteTex, checkerTex, artTex } from './textures.js?v=k78';
+import { CLS, SHAPE } from '../../seam.js?v=k79';
+import { part, hash01, roughen } from './kit.js?v=k79';
+import { floorTex, concreteTex, checkerTex, artTex } from './textures.js?v=k79';
 
 /** main.js bodyColor: deterministic variety within each class palette */
 export function bodyColor(i, cls) {

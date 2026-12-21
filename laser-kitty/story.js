@@ -26,11 +26,11 @@
 // medal toasts use is where exhibits call themselves out, and the two
 // modes keep separate saves ('lk-story' here, 'lk-career' there).
 
-import { RunShell, IN_APP } from './run.js?v=k78';
-import { CASES, PROCEEDING, COURT, SPEAKERS, NO_STARS, EMPTY_ROOM, KIND_NOTES } from './storycases.js?v=k78';
-import { buildCourt, COURT_CSS } from './storycourt.js?v=k78';
+import { RunShell, IN_APP } from './run.js?v=k79';
+import { CASES, PROCEEDING, COURT, SPEAKERS, NO_STARS, EMPTY_ROOM, KIND_NOTES } from './storycases.js?v=k79';
+import { buildCourt, COURT_CSS } from './storycourt.js?v=k79';
 // the leaderboard, when there is one (board.js; nothing shows while there is not)
-import { boardUrl, groupCode, submitRun, fetchBoard, savedInitials } from './board.js?v=k78';
+import { boardUrl, groupCode, submitRun, fetchBoard, savedInitials } from './board.js?v=k79';
 
 const SAVE_KEY = 'lk-story';
 // the room the title plays (main.js builds the same one at boot: api.bootRoom)
