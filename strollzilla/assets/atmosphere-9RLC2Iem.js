@@ -4462,6 +4462,15 @@ ${Ah}
           float busy = h21(vec2(level * 0.37, seed * 7.3));
           return step(1.0 - mix(0.05, 0.75, busy * busy), h21(zone + seed * 3.0));
         }
+        // what a dark zone has of its neighbours' light along the floor: most at the side a lit one is on (x: 0..1 across
+        // the zone), so lit and dark floor space run into each other and a tower at night is no board of squares
+        float officeSpill(vec2 zone, float level, float seed, float x) {
+          float l = officeLit(zone - vec2(1.0, 0.0), level, seed), r = officeLit(zone + vec2(1.0, 0.0), level, seed);
+          return 0.24 * (l * (1.0 - x) * (1.0 - x) + r * x * x) + 0.03 * (l + r);
+        }
+        // the night's own light in a dark room: the street's and the sky's glow coming in through the glass (given to
+        // roomAt as daylight is, so it falls off from the window). Faint, and it is there with the building's power off
+        vec3 nightIn() { return vec3(0.5, 0.6, 0.85) * 0.075 * uNight * uNight; }
         // a box in a repeating cell: 1 inside [lo, hi] of each axis, soft by a pixel
         float boxIn(vec2 c, vec2 lo, vec2 hi, float fw) {
           vec2 a = smoothstep(lo - fw, lo + fw, c) * (1.0 - smoothstep(hi - fw, hi + fw, c));
@@ -4707,9 +4716,11 @@ ${Ah}
           // and by day the same room by the light the window lets in, dimmer than the street, under the glass's reflection
           float gain = office ? 0.25 + 0.2 * zone : 0.3 + 0.45 * h2;
           float dayIn = (1.0 - smoothstep(0.05, 0.5, uNight)) * 0.3;
-          s.emit = lamp * lit * inner * back * gain * (1.0 - blind * 0.5);
-          if (mid > 0.01 && lit + dayIn > 0.001) {
-            vec3 rm = roomAt(vec2(q.x - lo.x + 0.9, q.y - lo.y + 0.9), sz.x + 1.8, sz.y + 1.5, 4.2, lean, id, seed, fw, office ? 0.0 : 1.0, lamp * lit * gain * 2.2, vec3(0.95, 0.97, 1.0) * dayIn);
+          // a dark window at night shows its room faintly by the night's glow, never a black pane
+          vec3 amb = nightIn() * 0.8;
+          s.emit = (lamp * lit * gain * (1.0 - blind * 0.5) + amb * 0.3 * (1.0 - blind)) * inner * back;
+          if (mid > 0.01 && lit + dayIn + amb.b > 0.001) {
+            vec3 rm = roomAt(vec2(q.x - lo.x + 0.9, q.y - lo.y + 0.9), sz.x + 1.8, sz.y + 1.5, 4.2, lean, id, seed, fw, office ? 0.0 : 1.0, lamp * lit * gain * 2.2, vec3(0.95, 0.97, 1.0) * dayIn + amb);
             s.emit = mix(s.emit, rm * inner * back, mid * (1.0 - blind));
           }
           // no two panes are quite parallel: each shows its own piece of the sky
@@ -4930,7 +4941,9 @@ ${Ah}
             // pixels, and only past that is a floor its average by area (one roughness: switching per pixel sparkles)
             float spanK = mix(0.24, span, banded);
             // near: this zone's lights; far (a zone under a few pixels): the share of the façade lit, never a per-pixel pick
-            float lit = mix(0.28, officeLit(litId, level, seed), aa(fw, 2.0)) * night * (1.0 - spanK);
+            // a dark zone beside a lit one has a share of its light (officeSpill)
+            float onZ = max(officeLit(litId, level, seed), officeSpill(litId, level, seed, mod(u, 6.0) / 6.0));
+            float lit = mix(0.31, onZ, aa(fw, 2.0)) * night * (1.0 - spanK);
             s.albedo = mix(g, wall * 0.55, spanK); s.metal = mix(0.9, 0.5, spanK); s.rough = mix(0.1, 0.35, spanK);
             // tenant zones 6 m wide, a floor tall; warm or cool by tenant
             // a lit floor seen through glass: the ceiling's light panels at the top of the opening, falling off toward the desks
@@ -4946,11 +4959,14 @@ ${Ah}
             float clearG = mix(0.16, 1.0, smoothstep(0.42, 0.58, h21(vec2(seed * 3.1, 7.7))));
             float dayIn = (1.0 - smoothstep(0.05, 0.5, uNight)) * clearG;
             float through = (ground ? 0.0 : 1.0) * (1.0 - spanK) * (1.0 - mull);
-            vec3 dayC = vec3(0.95, 0.97, 1.0) * 0.42 * dayIn;
+            // a dark room is not a black one (founder, 2026-12-22: "The transition between lit and unlit space is too
+            // stark"): the night's glow comes in through its glass, and it has its lit neighbours' spill
+            vec3 dayC = vec3(0.95, 0.97, 1.0) * 0.42 * dayIn + nightIn();
+            s.emit += nightIn() * 0.3 * through;
             if (rk > 0.01) {
               vec3 lampC = mix(vec3(0.62, 0.68, 0.74), vec3(0.85, 0.78, 0.62), step(0.7, h21(litId * 1.9 + seed)));
               // offices keep some of their lights on by day
-              float on = officeLit(litId, level, seed) * max(night, 0.35 * dayIn);
+              float on = onZ * max(night, 0.35 * dayIn);
               vec3 rm = roomAt(vec2(mod(u, 6.0), fv), 6.0, pitch - 0.95, 5.0 + 5.0 * h21(litId * 0.61 + seed * 2.0), lean, litId, seed, fw, 0.0, lampC * on * 0.62, dayC);
               s.emit = mix(s.emit, rm * (1.0 - span) * (1.0 - mull), rk);
             }
@@ -4970,18 +4986,19 @@ ${Ah}
             band *= 1.0 - spanIn(mod(u + seed * 6.0, 6.0), 0.3, 0.85, fw) * mid;
             vec2 id = vec2(floor(u / 1.5), level);
             float mull = 1.0 - boxIn(vec2(mod(u, 1.5), 0.5), vec2(0.04, 0.0), vec2(1.46, 1.0), fw);
-            float lit = mix(0.28, officeLit(vec2(floor(u / 6.0), level), level, seed), aa(fw, 2.0)) * night;
+            float onZ = max(officeLit(vec2(floor(u / 6.0), level), level, seed), officeSpill(vec2(floor(u / 6.0), level), level, seed, mod(u, 6.0) / 6.0));
+            float lit = mix(0.31, onZ, aa(fw, 2.0)) * night;
             Surf g = s; g.albedo = mix(glassTint, vec3(0.08), 0.3) * (0.9 + 0.2 * h21(id)); g.metal = 0.8; g.rough = 0.1;
-            g.emit = vec3(0.7, 0.74, 0.78) * lit * 0.32;
+            g.emit = vec3(0.7, 0.74, 0.78) * lit * 0.32 + nightIn() * 0.3;
             // near, the room behind the band (roomAt): its floor at the slab, the sill hiding the first metre of it
             // by day it shows by the daylight in it, as the curtain wall's does
             float rk = ground ? 0.0 : aa(fw, 0.6) * uRelief;
             float clearG = mix(0.3, 1.0, smoothstep(0.35, 0.55, h21(vec2(seed * 3.1, 7.7))));
             float dayIn = (1.0 - smoothstep(0.05, 0.5, uNight)) * clearG;
-            vec3 dayC = vec3(0.95, 0.97, 1.0) * 0.42 * dayIn;
+            vec3 dayC = vec3(0.95, 0.97, 1.0) * 0.42 * dayIn + nightIn();
             if (rk > 0.01) {
               vec2 zid = vec2(floor(u / 6.0), level);
-              float on = officeLit(zid, level, seed) * max(night, 0.35 * dayIn);
+              float on = onZ * max(night, 0.35 * dayIn);
               vec3 rm = roomAt(vec2(mod(u, 6.0), fv), 6.0, pitch - 0.5, 5.0 + 5.0 * h21(zid * 0.61 + seed * 2.0), lean, zid, seed, fw, 0.0, vec3(0.7, 0.74, 0.78) * on * 0.62, dayC);
               g.emit = mix(g.emit, rm, rk);
             }
@@ -5331,7 +5348,7 @@ ${Ah}
             sky = mix(vec3(0.11, 0.105, 0.1), sky, smoothstep(-0.06, 0.02, ry));
             totalEmissiveRadiance += sky * (la < 12.5 ? 0.62 : 0.22) * (1.0 - 0.85 * uNight) * fs.albedo;
           }
-        }`)};const a={};return i&&(a.FACADE_RUBBLE=""),(i||n==="standing"||n==="faces")&&(a.FACADE_CUBES=""),n==="faces"&&(a.FACADE_FACES=""),n==="skin"&&(a.FACADE_SKIN=""),r.defines=a,r.customProgramCacheKey=()=>`facade-${n}-v12`,yr(r)}const jn=n=>n===null?null:n!=="0"&&n!=="false";function cw(n){return{dpr:n.has("dpr")?Number(n.get("dpr")):null,shadows:n.has("shadows")?Number(n.get("shadows")):null,ssao:jn(n.get("ssao")),post:jn(n.get("post"))??!0,bloom:jn(n.get("bloom")),smaa:jn(n.get("smaa")),godrays:jn(n.get("godrays")),people:n.has("people")?Number(n.get("people")):null,street:jn(n.get("street"))??!0,prof:n.has("prof"),ground:n.get("ground")==="mesh"?"mesh":n.get("ground")==="bake"?"bake":null,lights:n.has("lights")?Number(n.get("lights")):null,fogLights:n.has("foglights")?Number(n.get("foglights")):null,photo:n.get("photo")==="0"?"off":n.get("photo")==="hi"?"hi":n.get("photo")==="lo"?"lo":null,view:n.has("view")?Number(n.get("view")):null,relief:jn(n.get("relief"))}}function hw(n,e,t){const i=e==="rave",s=e==="chill";return{dpr:Math.min(t,n.dpr??(i?2:s?1:1.5)),shadows:n.shadows??(s?0:i?2048:1024),ssao:n.ssao??i,post:n.post,bloom:n.bloom??!s,smaa:n.smaa??!s,godrays:n.godrays??i,people:n.people??(s?400:i?1400:700),street:n.street,propBudget:i?4e4:s?3e3:6e3,propRange:i?2500:s?500:900,propShadows:i,lowpoly:!i,ground:n.ground??"bake",bakeSize:i?4096:s?1024:2048,lights:Math.max(0,Math.min(8,n.lights??(i?8:s?2:4))),fogLights:Math.max(0,Math.min(24,n.fogLights??(i?24:s?0:10))),photo:n.photo??(i?"hi":"lo"),view:Math.max(0,n.view??(i?3e3:s?2e3:2200)),relief:n.relief??!s,motes:i?16e3:s?3e3:8e3,skinKeepMB:i?48:s?16:32,wreckSkinMB:i?192:s?24:48,pileCells:i?15e4:s?5e4:8e4,heapParts:i?9e3:s?1500:3500,flyers:i?2400:s?500:1200,fires:i?80:s?16:40,fireMotes:i?60:s?12:30}}const cc=1,ao=14,uw=ao*.85,Vg={uLodEye:{value:new P},uLodPxPerM:{value:1e3}};function fw(n,e,t=2){const i=n.index?n.toNonIndexed():n.clone(),s=i.getAttribute("position"),r=i.getAttribute("color");i.getAttribute("normal")||i.computeVertexNormals();const a=i.getAttribute("normal"),o=s.count-s.count%3,l=new Float32Array(s.count*4),c=new Float32Array(s.count*3),h=[],u=[],d=[],f=(g,m)=>!r||Math.abs(r.getX(g)-r.getX(m))<.004&&Math.abs(r.getY(g)-r.getY(m))<.004&&Math.abs(r.getZ(g)-r.getZ(m))<.004;for(let g=0;g<o;){let m=g+3;for(;m<o&&f(m,g);)m+=3;Wg(s,a,r,g,m,t,e,l,c,h,u,d),g=m}i.setAttribute("aMorph",new Pt(l,4)),i.setAttribute("aMorphN",new Pt(c,3));const v=new At;return v.setAttribute("position",new Qe(h,3)),v.setAttribute("normal",new Qe(u,3)),r&&v.setAttribute("color",new Qe(d,3)),v.computeBoundingSphere(),i.computeBoundingSphere(),{near:i,far:v}}function Wg(n,e,t,i,s,r,a,o,l,c,h,u){let d=1/0,f=1/0,v=1/0,g=-1/0,m=-1/0,p=-1/0;for(let x=i;x<s;x++){const T=n.getX(x),L=n.getY(x),U=n.getZ(x);T<d&&(d=T),T>g&&(g=T),L<f&&(f=L),L>m&&(m=L),U<v&&(v=U),U>p&&(p=U)}const S=Math.max(1e-6,(g-d)/r),y=Math.max(1e-6,(m-f)/r),A=Math.max(1e-6,(p-v)/r),C=x=>Math.min(r-1,Math.max(0,Math.floor(x))),E=new Int32Array(s-i),D=new Map;for(let x=i;x<s;x++){const T=n.getX(x),L=n.getY(x),U=n.getZ(x),G=C((T-d)/S)+r*(C((L-f)/y)+r*C((U-v)/A));E[x-i]=G;let k=D.get(G);k||D.set(G,k=new Float64Array(10)),k[0]+=T,k[1]+=L,k[2]+=U,k[9]++,t&&(k[3]+=t.getX(x),k[4]+=t.getY(x),k[5]+=t.getZ(x)),k[6]+=e.getX(x),k[7]+=e.getY(x),k[8]+=e.getZ(x)}const I=new Map;for(const[x,T]of D){const L=Math.hypot(T[6],T[7],T[8])/T[9];I.set(x,L>.2?[T[6]/T[9]/L,T[7]/T[9]/L,T[8]/T[9]/L]:[NaN,NaN,NaN])}for(let x=i;x<s;x++){const T=D.get(E[x-i]),L=T[9],U=I.get(E[x-i]);o[x*4]=T[0]/L-n.getX(x),o[x*4+1]=T[1]/L-n.getY(x),o[x*4+2]=T[2]/L-n.getZ(x),o[x*4+3]=a,U[0]===U[0]&&(l[x*3]=U[0]-e.getX(x),l[x*3+1]=U[1]-e.getY(x),l[x*3+2]=U[2]-e.getZ(x))}const _=new Set;for(let x=0;x+2<E.length;x+=3){const T=E[x],L=E[x+1],U=E[x+2];if(T===L||L===U||T===U)continue;const G=T<L&&T<U?[T,L,U]:L<U?[L,U,T]:[U,T,L],k=(G[0]*512+G[1])*512+G[2];if(_.has(k))continue;_.add(k);const W=[T,L,U].map(ve=>{const Pe=D.get(ve),ke=Pe[9];return[Pe[0]/ke,Pe[1]/ke,Pe[2]/ke]}),ee=W[1].map((ve,Pe)=>ve-W[0][Pe]),V=W[2].map((ve,Pe)=>ve-W[0][Pe]),ce=[ee[1]*V[2]-ee[2]*V[1],ee[2]*V[0]-ee[0]*V[2],ee[0]*V[1]-ee[1]*V[0]],me=Math.hypot(ce[0],ce[1],ce[2])||1;[T,L,U].forEach((ve,Pe)=>{const ke=D.get(ve),$e=ke[9],Ze=I.get(ve);c.push(...W[Pe]),Ze[0]===Ze[0]?h.push(...Ze):h.push(ce[0]/me,ce[1]/me,ce[2]/me),t&&u.push(ke[3]/$e,ke[4]/$e,ke[5]/$e)})}}const hc=new WeakSet;function dw(n,e={}){if(hc.has(n))return n;hc.add(n);const t=n.onBeforeCompile.bind(n),i=n.customProgramCacheKey.bind(n);return n.onBeforeCompile=(s,r)=>{t(s,r),Object.assign(s.uniforms,Vg),s.vertexShader=s.vertexShader.replace("#include <common>",`#include <common>
+        }`)};const a={};return i&&(a.FACADE_RUBBLE=""),(i||n==="standing"||n==="faces")&&(a.FACADE_CUBES=""),n==="faces"&&(a.FACADE_FACES=""),n==="skin"&&(a.FACADE_SKIN=""),r.defines=a,r.customProgramCacheKey=()=>`facade-${n}-v13`,yr(r)}const jn=n=>n===null?null:n!=="0"&&n!=="false";function cw(n){return{dpr:n.has("dpr")?Number(n.get("dpr")):null,shadows:n.has("shadows")?Number(n.get("shadows")):null,ssao:jn(n.get("ssao")),post:jn(n.get("post"))??!0,bloom:jn(n.get("bloom")),smaa:jn(n.get("smaa")),godrays:jn(n.get("godrays")),people:n.has("people")?Number(n.get("people")):null,street:jn(n.get("street"))??!0,prof:n.has("prof"),ground:n.get("ground")==="mesh"?"mesh":n.get("ground")==="bake"?"bake":null,lights:n.has("lights")?Number(n.get("lights")):null,fogLights:n.has("foglights")?Number(n.get("foglights")):null,photo:n.get("photo")==="0"?"off":n.get("photo")==="hi"?"hi":n.get("photo")==="lo"?"lo":null,view:n.has("view")?Number(n.get("view")):null,relief:jn(n.get("relief"))}}function hw(n,e,t){const i=e==="rave",s=e==="chill";return{dpr:Math.min(t,n.dpr??(i?2:s?1:1.5)),shadows:n.shadows??(s?0:i?2048:1024),ssao:n.ssao??i,post:n.post,bloom:n.bloom??!s,smaa:n.smaa??!s,godrays:n.godrays??i,people:n.people??(s?400:i?1400:700),street:n.street,propBudget:i?4e4:s?3e3:6e3,propRange:i?2500:s?500:900,propShadows:i,lowpoly:!i,ground:n.ground??"bake",bakeSize:i?4096:s?1024:2048,lights:Math.max(0,Math.min(8,n.lights??(i?8:s?2:4))),fogLights:Math.max(0,Math.min(24,n.fogLights??(i?24:s?0:10))),photo:n.photo??(i?"hi":"lo"),view:Math.max(0,n.view??(i?3e3:s?2e3:2200)),relief:n.relief??!s,motes:i?16e3:s?3e3:8e3,skinKeepMB:i?48:s?16:32,wreckSkinMB:i?192:s?24:48,pileCells:i?15e4:s?5e4:8e4,heapParts:i?9e3:s?1500:3500,flyers:i?2400:s?500:1200,fires:i?80:s?16:40,fireMotes:i?60:s?12:30}}const cc=1,ao=14,uw=ao*.85,Vg={uLodEye:{value:new P},uLodPxPerM:{value:1e3}};function fw(n,e,t=2){const i=n.index?n.toNonIndexed():n.clone(),s=i.getAttribute("position"),r=i.getAttribute("color");i.getAttribute("normal")||i.computeVertexNormals();const a=i.getAttribute("normal"),o=s.count-s.count%3,l=new Float32Array(s.count*4),c=new Float32Array(s.count*3),h=[],u=[],d=[],f=(g,m)=>!r||Math.abs(r.getX(g)-r.getX(m))<.004&&Math.abs(r.getY(g)-r.getY(m))<.004&&Math.abs(r.getZ(g)-r.getZ(m))<.004;for(let g=0;g<o;){let m=g+3;for(;m<o&&f(m,g);)m+=3;Wg(s,a,r,g,m,t,e,l,c,h,u,d),g=m}i.setAttribute("aMorph",new Pt(l,4)),i.setAttribute("aMorphN",new Pt(c,3));const v=new At;return v.setAttribute("position",new Qe(h,3)),v.setAttribute("normal",new Qe(u,3)),r&&v.setAttribute("color",new Qe(d,3)),v.computeBoundingSphere(),i.computeBoundingSphere(),{near:i,far:v}}function Wg(n,e,t,i,s,r,a,o,l,c,h,u){let d=1/0,f=1/0,v=1/0,g=-1/0,m=-1/0,p=-1/0;for(let x=i;x<s;x++){const T=n.getX(x),L=n.getY(x),U=n.getZ(x);T<d&&(d=T),T>g&&(g=T),L<f&&(f=L),L>m&&(m=L),U<v&&(v=U),U>p&&(p=U)}const S=Math.max(1e-6,(g-d)/r),y=Math.max(1e-6,(m-f)/r),A=Math.max(1e-6,(p-v)/r),C=x=>Math.min(r-1,Math.max(0,Math.floor(x))),E=new Int32Array(s-i),D=new Map;for(let x=i;x<s;x++){const T=n.getX(x),L=n.getY(x),U=n.getZ(x),G=C((T-d)/S)+r*(C((L-f)/y)+r*C((U-v)/A));E[x-i]=G;let k=D.get(G);k||D.set(G,k=new Float64Array(10)),k[0]+=T,k[1]+=L,k[2]+=U,k[9]++,t&&(k[3]+=t.getX(x),k[4]+=t.getY(x),k[5]+=t.getZ(x)),k[6]+=e.getX(x),k[7]+=e.getY(x),k[8]+=e.getZ(x)}const I=new Map;for(const[x,T]of D){const L=Math.hypot(T[6],T[7],T[8])/T[9];I.set(x,L>.2?[T[6]/T[9]/L,T[7]/T[9]/L,T[8]/T[9]/L]:[NaN,NaN,NaN])}for(let x=i;x<s;x++){const T=D.get(E[x-i]),L=T[9],U=I.get(E[x-i]);o[x*4]=T[0]/L-n.getX(x),o[x*4+1]=T[1]/L-n.getY(x),o[x*4+2]=T[2]/L-n.getZ(x),o[x*4+3]=a,U[0]===U[0]&&(l[x*3]=U[0]-e.getX(x),l[x*3+1]=U[1]-e.getY(x),l[x*3+2]=U[2]-e.getZ(x))}const _=new Set;for(let x=0;x+2<E.length;x+=3){const T=E[x],L=E[x+1],U=E[x+2];if(T===L||L===U||T===U)continue;const G=T<L&&T<U?[T,L,U]:L<U?[L,U,T]:[U,T,L],k=(G[0]*512+G[1])*512+G[2];if(_.has(k))continue;_.add(k);const W=[T,L,U].map(ve=>{const Pe=D.get(ve),ke=Pe[9];return[Pe[0]/ke,Pe[1]/ke,Pe[2]/ke]}),ee=W[1].map((ve,Pe)=>ve-W[0][Pe]),V=W[2].map((ve,Pe)=>ve-W[0][Pe]),ce=[ee[1]*V[2]-ee[2]*V[1],ee[2]*V[0]-ee[0]*V[2],ee[0]*V[1]-ee[1]*V[0]],me=Math.hypot(ce[0],ce[1],ce[2])||1;[T,L,U].forEach((ve,Pe)=>{const ke=D.get(ve),$e=ke[9],Ze=I.get(ve);c.push(...W[Pe]),Ze[0]===Ze[0]?h.push(...Ze):h.push(ce[0]/me,ce[1]/me,ce[2]/me),t&&u.push(ke[3]/$e,ke[4]/$e,ke[5]/$e)})}}const hc=new WeakSet;function dw(n,e={}){if(hc.has(n))return n;hc.add(n);const t=n.onBeforeCompile.bind(n),i=n.customProgramCacheKey.bind(n);return n.onBeforeCompile=(s,r)=>{t(s,r),Object.assign(s.uniforms,Vg),s.vertexShader=s.vertexShader.replace("#include <common>",`#include <common>
         attribute vec4 aMorph; attribute vec3 aMorphN; uniform vec3 uLodEye; uniform float uLodPxPerM;
         float lodT() {
           if (aMorph.w <= 0.0) return 0.0;
