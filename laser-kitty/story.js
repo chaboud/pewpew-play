@@ -26,11 +26,12 @@
 // medal toasts use is where exhibits call themselves out, and the two
 // modes keep separate saves ('lk-story' here, 'lk-career' there).
 
-import { RunShell, IN_APP } from './run.js?v=k79';
-import { CASES, PROCEEDING, COURT, SPEAKERS, NO_STARS, EMPTY_ROOM, KIND_NOTES } from './storycases.js?v=k79';
-import { buildCourt, COURT_CSS } from './storycourt.js?v=k79';
+import { RunShell, IN_APP } from './run.js?v=k80';
+import { engineSwitch } from './nav.js?v=k80';
+import { CASES, PROCEEDING, COURT, SPEAKERS, NO_STARS, EMPTY_ROOM, KIND_NOTES } from './storycases.js?v=k80';
+import { buildCourt, COURT_CSS } from './storycourt.js?v=k80';
 // the leaderboard, when there is one (board.js; nothing shows while there is not)
-import { boardUrl, groupCode, submitRun, fetchBoard, savedInitials } from './board.js?v=k79';
+import { boardUrl, groupCode, submitRun, fetchBoard, savedInitials } from './board.js?v=k80';
 
 const SAVE_KEY = 'lk-story';
 // the room the title plays (main.js builds the same one at boot: api.bootRoom)
@@ -45,6 +46,12 @@ const SPLASH_ROOM = { room: 0, cats: 2 };
 // `?title=live` shows the other title instead: the room playing itself.
 const TITLE_ART = { src: 'assets/title-key-art.jpg', w: 1402, h: 1122, roi: [545, 1195], focus: [0.62, 0.5], dot: [1142, 707] };
 const TITLE_LIVE = /[?&]title=live\b/.test(location.search);
+// The hearing's clock, in milliseconds (showTestimony). Typing is paced to
+// be watched, not waited for: about 60 characters a second, so an answer
+// is under two seconds. `hold` is how long a full panel stays before the
+// flashback when the player watched it type; `holdTapped` when a tap
+// filled it and everything on it is new to them.
+const HEAR = { ask: 450, tick: 33, step: 2, gap: 350, hold: 3200, holdTapped: 4500 };
 const COUNT_WORD = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen'];
 
 // --- how an unnamed claim is filed --------------------------------------------
@@ -208,14 +215,44 @@ body.st-splash-on #pops, body.st-splash-on #tags, body.st-splash-on .ctl { visib
 .st-who { font: 800 10.5px system-ui, sans-serif; letter-spacing: 0.14em; color: #9ad; }
 .st-who.witness { color: #ffe86b; } .st-who.court { color: #c9b8ff; } .st-who.defense { color: #ff8fb1; } .st-who.reporter { color: #8a8798; }
 .st-line { font: 400 18px/1.4 Georgia, 'Times New Roman', serif; color: #f2eefb; margin-top: 6px; min-height: 2.8em; }
-.st-more { position: absolute; right: 12px; bottom: 8px; color: #8a8798; font-size: 11px; letter-spacing: 0.1em; }
-.st-more.ready { color: #ffe86b; animation: st-pulse 0.9s ease-in-out infinite alternate; }
-.st-pips { position: absolute; left: 14px; bottom: 11px; display: flex; gap: 4px; }
-.st-pips i { width: 5px; height: 5px; border-radius: 50%; background: #3a3644; } .st-pips i.on { background: #9ad; }
-.st-log { margin: 12px 4px 0; }
-.st-log p { margin: 0 0 7px; font: 400 13px/1.4 Georgia, 'Times New Roman', serif; color: #8a8798; animation: st-ink 0.3s ease both; }
-.st-log b { font: 700 10px ui-monospace, monospace; letter-spacing: 0.08em; color: #6f6a86; margin-right: 3px; }
-@media (max-height: 640px) { .st-log { display: none; } }
+/* the hearing is laid out to the screen: everything a player has to read
+   keeps its size and the courtroom picture gives up height for it, from
+   the top (the cats and the lectern are at the bottom of the picture) */
+.st-hear { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.st-hear > * { flex: 0 0 auto; }
+.st-hear > .st-stage { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: flex-end; }
+.st-hear .st-stage .sc-wrap { flex: 0 0 auto; }
+.st-hear .st-dlg { min-height: 0; padding-bottom: 12px; }
+.st-turn + .st-turn { margin-top: 10px; padding-top: 9px; border-top: 1px solid #2c2838; }
+.st-turn.later { opacity: 0; }
+.st-turn { transition: opacity 0.25s ease; }
+.st-turn + .st-turn .st-line { font-size: 15.5px; color: #cfc9dc; }
+.st-hear .st-line { min-height: 0; }
+.st-rest { visibility: hidden; }
+.st-brief { margin-top: 10px; padding: 11px 12px 12px; border-radius: 12px; border: 1px solid #3a3644; background: #17141f; text-align: center;
+  opacity: 0; transform: translateY(6px); transition: opacity 0.45s ease, transform 0.45s ease; }
+.st-hear.full .st-brief { opacity: 1; transform: none; }
+.st-br-t { font: italic 400 21px Georgia, 'Times New Roman', serif; color: #ffe86b; }
+.st-br-d { font: 400 12px/1.5 system-ui, sans-serif; color: #a9a4b8; margin-top: 3px; }
+.st-br-s { font: 600 13px ui-monospace, monospace; color: #9ad; margin-top: 9px; } .st-br-s b { color: #ffd75e; font-weight: 600; }
+.st-br-m { font: 600 11.5px ui-monospace, monospace; color: #9ad; margin-top: 4px; letter-spacing: 0.04em; }
+.st-brief .st-fl-new { margin-top: 10px; }
+.st-go { position: relative; margin: 10px 2px 0; height: 22px; }
+.st-go i { position: absolute; left: 0; right: 0; top: 0; height: 2px; border-radius: 1px; background: #ffe86b; transform: scaleX(0); transform-origin: 0 50%; }
+.st-go::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; border-radius: 1px; background: #2c2838; }
+.st-go span { position: absolute; right: 0; top: 7px; color: #8a8798; font: 600 11px system-ui, sans-serif; letter-spacing: 0.1em; }
+.st-hear.full .st-go span { color: #ffe86b; }
+@media (max-height: 700px) { .st-hear .st-line { font-size: 16px; } .st-turn + .st-turn .st-line { font-size: 14px; } .st-br-t { font-size: 18px; }
+  .st-hear .st-q { font-size: 13.5px; margin-bottom: 6px; } .st-hear .st-dlg { padding: 10px 12px; } .st-turn + .st-turn { margin-top: 7px; padding-top: 7px; }
+  .st-brief { padding: 8px 10px 9px; margin-top: 8px; } .st-br-s { margin-top: 6px; } .st-brief .st-fl-new { margin-top: 7px; padding: 5px 10px 6px; }
+  .st-brief .st-fl-new small { font-size: 12.5px; } .st-go { margin-top: 7px; } .st-hear .st-bar { margin-bottom: 6px; } }
+/* a very short screen has no room for the picture at all */
+@media (max-height: 600px) { .st-hear > .st-stage { display: none; } }
+/* a phone on its side: what is said on the left, the brief on the right */
+@media (max-height: 480px) and (orientation: landscape) {
+  .st-hear { width: min(900px, 100vw); height: auto; display: grid; grid-template-columns: 1.35fr 1fr; column-gap: 10px; align-items: start; }
+  .st-hear > .st-bar, .st-hear > .st-go { grid-column: 1 / -1; }
+  .st-hear > .st-dlg, .st-hear > .st-brief { margin-top: 0; } }
 @keyframes st-pulse { from { opacity: 0.45; } to { opacity: 1; } }
 
 /* the cut to the evening in question */
@@ -337,10 +374,12 @@ export class Story {
     this.dollars = 0;
     this.shown = 0;
     this.inventories = new Map();
-    this.cardMs = 1500; // how long the flashback card holds before the dissolve
+    this.cardMs = 1100; // how long the flashback card holds before the dissolve
+    this.pace = 1; // the hearing's clock, scaled (a test driver may hurry it)
     this.shell = new RunShell(api, {
       pauseTitle: () => this.claimOf(this.cases[this.ci]),
       quitLabel: 'Return to the docket',
+      place: () => ({ case: this.cases[this.ci].id }), // where the other engine should open (nav.js)
       onQuit: () => { this.endFraming(); this.showDocket(); },
       onTimeUp: () => this.showStatement(),
     });
@@ -373,6 +412,12 @@ export class Story {
     });
     document.title = PROCEEDING.title;
     this.showSplash();
+    // ?case=<id> opens straight on that case's hearing, if it is unsealed:
+    // what the other engine's link carries (nav.js), so going back and
+    // forth lands on the same level and not on the title
+    const want = new URLSearchParams(location.search).get('case');
+    const wi = want ? this.cases.findIndex((c) => c.id === want) : -1;
+    if (wi >= 0 && this.unlocked(wi)) this.showTestimony(wi);
     window.__story = this; // test hook (skip(), screen, cases)
   }
 
@@ -463,6 +508,8 @@ export class Story {
     // the picture, unless it has failed to load once (then, and under
     // ?title=live, the room plays itself behind the caption instead)
     const art = !TITLE_LIVE && !this.artFailed;
+    // the other engine's title (nav.js); a ?case= the page was opened with is not carried back
+    const sw = engineSwitch({ case: null });
     this.show(`${art ? `<div class="st-art"><img alt="" src="${TITLE_ART.src}"><div class="st-art-dot" style="left:${(TITLE_ART.dot[0] / TITLE_ART.w) * 100}%;top:${(TITLE_ART.dot[1] / TITLE_ART.h) * 100}%"></div></div><div class="st-art-scrim"></div>` : ''}
       <div class="st-sp st-sp-top">
         <div class="st-court">${COURT.name.toUpperCase()} &middot; ${COURT.division.toUpperCase()} &middot; ${COURT.dept.toUpperCase()}</div>
@@ -474,7 +521,7 @@ export class Story {
         <button class="st-sp-go" id="st-go">${go[0]}<small>${go[1]}</small></button>
         <div class="st-foot">${nc || !begun ? '<button class="st-btn dim sm" id="st-dk">The docket</button>' : ''}
           <button class="st-btn dim sm" id="st-career">Career</button><button class="st-btn dim sm" id="st-free">Free Play</button>${IN_APP ? '' : '<button class="st-btn dim sm" id="st-lab">Cat Lab</button>'}</div>
-        <a class="st-cred" href="credits.html">Credits</a>
+        <a class="st-cred" href="credits.html">Credits</a>${IN_APP ? '' : `<a class="st-cred" id="st-eng" href="${sw.href}">Engine ${sw.here} &middot; try ${sw.there} &#9656;</a>`}
       </div>`);
     this.screen = 'splash';
     cueLoop('murmur', false);
@@ -578,90 +625,106 @@ export class Story {
     if (nx && next > 1) nx.scrollIntoView({ block: 'center' });
   }
 
-  // -- testimony ----------------------------------------------------------------
-  // Founder, 2026-11-25: "The court readings are too long. Too many taps."
-  // A hearing is two beats now, so two taps: counsel's question with the
-  // witness's answer under it, then the bench. The question is simply
-  // there; only the answer types, and fast. (It was five lines, each typed
-  // and each wanting a tap to finish and a tap to move on.)
+  // -- the hearing ---------------------------------------------------------------
+  // Founder, 2026-12-22: "we should really have like one panel of type in
+  // text and then the start criteria. A tap anywhere should advance to
+  // full, showing the star targets etc. then we should get to the level by
+  // time. If someone doesn't tap at all, it should type itself out, fade
+  // up the metadata, and get to the level on its own. Basically, we're
+  // boring our users." (2026-11-25 had already cut it from five taps to
+  // two: "Too many taps.")
+  //
+  // So a hearing is ONE panel and needs no tap at all. Counsel's question
+  // is simply there; the answer and the bench type themselves, one after
+  // the other; the brief (what the evening is, the star targets, the
+  // clock, the lineup) fades up under them; a bar runs out and the
+  // flashback begins. A tap before the panel is full fills it; a tap on a
+  // full panel begins at once.
   showTestimony(i) {
     this.ci = i;
     this.screen = 'testimony';
     const c = this.cases[i];
-    // a question and the answer to it are one beat; anything else stands alone
-    const beats = [];
-    for (let k = 0; k < c.testimony.length; k++) {
-      const [who, text] = c.testimony[k], nx = c.testimony[k + 1];
-      if (who === 'counsel' && nx && nx[0] === 'witness') { beats.push({ q: text, who: 'witness', text: nx[1] }); k++; }
-      else beats.push({ who, text });
-    }
-    this.show(`<div class="st-wide" id="st-tap">
-      <div class="st-bar"><div class="st-no">${PROCEEDING.parties[0].toUpperCase()} v. ${PROCEEDING.parties[1].toUpperCase()} &middot; No. ${c.no}<br><b>${esc(this.claimOf(c))}</b></div>
-        <button class="st-btn dim sm" id="st-skip">Skip &#9656;&#9656;</button></div>
+    const said = c.testimony.map(([who, text]) => ({ who, text: lettered(text, c) }));
+    // a question the witness answers is set above the answer, not typed
+    const q = said.length > 1 && said[0].who === 'counsel' && said[1].who === 'witness' ? said.shift() : null;
+    const fresh = this.newKinds(c);
+    const thr = this.thresholdHTML(c);
+    const label = (who) => (who === 'witness' ? esc(c.witnessName) : SPEAKERS[who]);
+    this.show(`<div class="st-wide st-hear" id="st-tap">
+      <div class="st-bar"><div class="st-no">${PROCEEDING.parties[0].toUpperCase()} v. ${PROCEEDING.parties[1].toUpperCase()} &middot; No. ${c.no}<br><b>${esc(this.claimOf(c))}</b></div></div>
       <div class="st-stage"></div>
-      <div class="st-dlg"><div class="st-q"></div><div class="st-who"></div><div class="st-line"></div>
-        <div class="st-pips">${beats.map(() => '<i></i>').join('')}</div><div class="st-more">TAP</div></div>
-      <div class="st-log"></div>
-    </div>`);
+      <div class="st-dlg">${q ? `<div class="st-q"><b>${RECORD.counsel}</b>${esc(q.text)}</div>` : ''}
+        ${said.map((l, k) => `<div class="st-turn${k ? ' later' : ''}"><div class="st-who ${l.who}">${label(l.who)}</div><div class="st-line"><span></span><span class="st-rest">${esc(l.text)}</span></div></div>`).join('')}
+      </div>
+      <div class="st-brief">
+        <div class="st-br-t">${c.title ? esc(c.title) : 'The evening in question'}</div>
+        <div class="st-br-d">${esc(c.when)} &middot; ${esc(c.time)} &middot; Exhibit ${c.exhibit}, ${esc(c.place)}</div>
+        ${thr ? `<div class="st-br-s">${thr}</div>` : ''}
+        <div class="st-br-m">three minutes &middot; ${this.lineup(c)}</div>
+        ${fresh.map((k) => `<div class="st-fl-new"><b>NEW ON THE LINEUP</b>${esc(this.kindName(k))}<small>${esc(KIND_NOTES[k]?.does || '')}</small></div>`).join('')}
+      </div>
+      <div class="st-go"><i></i><span>TAP &#9656;</span></div>
+    </div>`, true);
     cue('gavel'); // court is in session
     cueLoop('murmur', true);
     const court = buildCourt({ witness: c.witness, cats: c.cats, exhibit: c.exhibit });
     this.ov.querySelector('.st-stage').appendChild(court.el);
-    const qEl = this.ov.querySelector('.st-q'), who = this.ov.querySelector('.st-who'), line = this.ov.querySelector('.st-line');
-    const more = this.ov.querySelector('.st-more'), pips = this.ov.querySelectorAll('.st-pips i');
-    const log = this.ov.querySelector('.st-log');
-    const record = (speaker, text) => {
-      const p = document.createElement('p');
-      p.innerHTML = `<b>${RECORD[speaker]}</b> ${esc(text)}`;
-      log.appendChild(p);
+    const panel = this.ov.querySelector('#st-tap');
+    const turns = [...panel.querySelectorAll('.st-turn')];
+    const bar = panel.querySelector('.st-go i'), hint = panel.querySelector('.st-go span');
+    // the whole line is laid out from the start (the untyped part is
+    // there, unseen), so nothing on the panel moves as it types
+    const put = (k, n) => {
+      const [done, rest] = turns[k].querySelectorAll('.st-line span');
+      done.textContent = said[k].text.slice(0, n);
+      rest.textContent = said[k].text.slice(n);
     };
-    let k = -1, typing = null, full = '';
-    const finish = () => {
-      clearInterval(typing);
-      typing = null;
-      line.textContent = full;
-      more.classList.add('ready');
-      court.speak(beats[k].who, false);
+    let typing = null, full = false, wait = null;
+    const stop = () => { clearInterval(typing); clearTimeout(wait); typing = wait = null; };
+    const begin = () => { if (this.screen === 'testimony') { stop(); this.flashback(); } };
+    // the panel, whole: every line, the brief, and a bar that runs out
+    const fill = (holdMs) => {
+      if (full) return;
+      full = true;
+      stop();
+      said.forEach((l, k) => { turns[k].classList.remove('later'); put(k, l.text.length); });
+      court.speak(said[said.length - 1].who, false);
+      court.nudge(said.length - 1, said.length);
+      panel.classList.add('full');
+      hint.innerHTML = 'TAP TO BEGIN &#9656;';
+      // a new kind of cat on the lineup is a line more to read
+      const ms = Math.round((holdMs + fresh.length * 1600) * this.pace);
+      bar.style.transition = `transform ${ms}ms linear`;
+      void bar.offsetWidth;
+      bar.style.transform = 'scaleX(1)';
+      wait = setTimeout(begin, ms);
     };
-    const advance = () => {
-      if (this.screen !== 'testimony') return;
-      if (typing) return finish();
-      // what was just said goes into the record, the way a transcript reads
-      if (k >= 0) {
-        if (beats[k].q) record('counsel', lettered(beats[k].q, c));
-        record(beats[k].who, lettered(beats[k].text, c));
-      }
-      k += 1;
-      if (k >= beats.length) return this.flashback();
-      const beat = beats[k];
-      qEl.innerHTML = beat.q ? `<b>${RECORD.counsel}</b>${esc(lettered(beat.q, c))}` : '';
-      qEl.style.display = beat.q ? '' : 'none';
-      who.className = `st-who ${beat.who}`;
-      who.textContent = beat.who === 'witness' ? c.witnessName : SPEAKERS[beat.who];
-      pips.forEach((p, j) => p.classList.toggle('on', j <= k));
-      more.classList.remove('ready');
-      more.textContent = k === beats.length - 1 ? 'TAP · THE EVENING IN QUESTION ▸' : 'TAP ▸';
-      // counsel is seen to ask before the witness is seen to answer
-      court.speak(beat.q ? 'counsel' : beat.who);
-      court.nudge(k, beats.length);
-      // the answer types itself out; a tap finishes it, the next tap moves on
-      full = lettered(beat.text, c);
-      let n = beat.q ? -30 : 0, answering = !beat.q;
-      line.textContent = '';
+    const type = (k) => {
+      if (k >= said.length) return fill(HEAR.hold);
+      const l = said[k];
+      turns[k].classList.remove('later');
+      court.speak(l.who);
+      court.nudge(k, said.length);
+      let n = 0;
       typing = setInterval(() => {
-        n += 3;
-        if (n <= 0) return;
-        if (!answering) { answering = true; court.speak(beat.who); }
-        if (n % 12 === 0) cue('steno'); // the reporter keeps up
-        line.textContent = full.slice(0, n);
-        if (n >= full.length) finish();
-      }, 20);
+        n += HEAR.step;
+        if (n % (HEAR.step * 5) === 0) cue('steno'); // the reporter keeps up
+        put(k, Math.min(n, l.text.length));
+        if (n < l.text.length) return;
+        clearInterval(typing);
+        typing = null;
+        court.speak(l.who, false);
+        wait = setTimeout(() => type(k + 1), HEAR.gap * this.pace);
+      }, HEAR.tick * this.pace);
     };
-    this.advance = advance;
-    this.ov.querySelector('#st-tap').onclick = advance;
-    this.ov.querySelector('#st-skip').onclick = (e) => { e.stopPropagation(); clearInterval(typing); this.flashback(); };
-    this.stopTestimony = () => clearInterval(typing);
-    advance();
+    // counsel is seen to ask before the witness is seen to answer
+    if (q) { court.speak('counsel'); wait = setTimeout(() => type(0), HEAR.ask * this.pace); }
+    else type(0);
+    // a tap fills the panel (with longer to read what just appeared than a
+    // watcher needs); a tap on a full panel begins
+    this.advance = () => { if (this.screen !== 'testimony') return; if (full) begin(); else fill(HEAR.holdTapped); };
+    panel.onclick = this.advance;
+    this.stopTestimony = stop;
   }
 
   // -- the flashback --------------------------------------------------------------
@@ -683,14 +746,14 @@ export class Story {
     card.id = 'st-flash';
     this.flash = card;
     const thr = this.thresholdHTML(c);
+    // the hearing's brief has already said all of this; the card is the
+    // cut, and repeats only what a player wants in mind as the run opens
     card.innerHTML = `<div class="st-fl-in">
       <div class="st-fl-k">${esc(c.witnessName)} RECALLS</div>
       <div class="st-fl-t">${c.title ? esc(c.title) : 'The evening in question'}</div>
       <div class="st-fl-d">${esc(c.when)} &middot; ${esc(c.time)}</div>
-      <div class="st-fl-p">Exhibit ${c.exhibit} &middot; ${esc(c.place)}, ${esc(c.address)}</div>
       <div class="st-fl-rule"></div>
       <div class="st-fl-s">${thr ? `${thr}<br>` : ''}three minutes &middot; ${this.lineup(c)}</div>
-      ${this.newKinds(c).map((k) => `<div class="st-fl-new"><b>NEW ON THE LINEUP</b>${esc(this.kindName(k))}<small>${esc(KIND_NOTES[k]?.does || '')}</small></div>`).join('')}
     </div>`;
     document.body.appendChild(card);
     void card.offsetWidth;
@@ -770,8 +833,7 @@ export class Story {
     if (this.screen === 'flashback' && !this.frozen) {
       // hold the card until the room has had frames to build its meshes
       this.framesUp += 1;
-      // a card that introduces a kind of cat is held long enough to read it
-      const hold = this.cardMs && this.newKinds(this.cases[this.ci]).length ? this.cardMs + 1800 : this.cardMs;
+      const hold = this.cardMs;
       if (this.framesUp >= 3 && performance.now() - this.flashAt > hold) this.beginRun();
       return;
     }

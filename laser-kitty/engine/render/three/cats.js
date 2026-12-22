@@ -16,9 +16,9 @@
 // distance per frame times sixty, which is right at 60 fps and runs fast
 // at any lower frame rate; here it is distance over the frame's seconds.
 import * as THREE from 'three';
-import { F, catState, catAct } from '../../seam.js?v=k79';
-import { CatRig } from '../../../catrig.js?v=k79';
-import { ramp } from './textures.js?v=k79';
+import { F, catState, catAct } from '../../seam.js?v=k80';
+import { CatRig, catVariant, catVariants } from '../../../catrig.js?v=k80';
+import { ramp } from './textures.js?v=k80';
 
 const COATS = [0xff9d45, 0x8a8f9e, 0xf5f0e6, 0x3d3a45]; // orange, grey, cream, black
 const DARKS = [0xd97f2e, 0x6b7080, 0xd8cfc0, 0x2a2830];
@@ -102,22 +102,25 @@ function makeStars() {
 }
 
 export class Cats {
-  /** catver: 'v1' the blob, 'v2' the rigged toon cat (default), 'v3'..'v7' the house-built cats */
+  /** catver: 'v1' the blob, 'v2' the rigged toon cat (default), 'v3'..'v7' the house-built cats, 'mix' the cats taking turns (catrig.js) */
   constructor(scene, { catver = 'v2', dust = null } = {}) {
     this.scene = scene;
     this.dust = dust;
     this.views = new Map();
-    this.gltf = null;
+    this.rigs = new Map(); // sculpt number -> its loaded source (one, or the mix's several)
     this.catver = catver;
     this.kinds = [];
     this.count = 0;
+    this.roomId = 0;
     this.seen = []; // this frame's cats, for whoever stages them (the tilt-shift keeps them in focus)
     if (catver !== 'v1') {
-      CatRig.source(parseInt(catver.slice(1), 10) || 2).then((g) => {
-        // v7 comes in body types, polygonized on first use: do the ones this room needs at load
-        g.warm?.(Math.max(1, this.count));
-        this.gltf = g;
-      }).catch((e) => console.error('cat rig load failed; blob cats', e));
+      for (const variant of catVariants(catver)) {
+        CatRig.source(variant).then((g) => {
+          // v7 comes in body types, polygonized on first use: do the ones this room needs at load
+          g.warm?.(Math.max(1, this.count));
+          this.rigs.set(variant, g);
+        }).catch((e) => console.error('cat rig load failed; blob cats', e));
+      }
     }
   }
 
@@ -125,6 +128,7 @@ export class Cats {
   room(info) {
     this.clear();
     this.kinds = info.cats || [];
+    this.roomId = info.id | 0;
     this.count = this.kinds.length;
   }
 
@@ -210,11 +214,13 @@ export class Cats {
     const yaw = v.facing + (st === 3 ? Math.sin(now * 45) * 0.24 : 0);
     // the skinned rig replaces the blob but consumes the same computed
     // story: position, facing, lean, tumble, state pose, speed
-    if (!v.rig && this.gltf) {
+    // which sculpt: the setting's, or under 'mix' this cat's turn (catrig.js)
+    const src = v.rig || this.catver === 'v1' ? null : this.rigs.get(catVariant(this.catver, v.k, this.roomId));
+    if (src) {
       // coat by ordinal; v7's body by kind (the chonk's is the chonk build, the rest share the other three)
       const chonk = v.kind === KIND_CHONK;
-      v.rig = new CatRig(this.gltf, this.scene, v.k, { build: chonk ? 1 : [0, 2, 3][v.k % 3] });
-      if (chonk) v.rig.group.scale.fromArray(this.gltf.forBuild ? CHONK_SCALE_V7 : CHONK_SCALE);
+      v.rig = new CatRig(src, this.scene, v.k, { build: chonk ? 1 : [0, 2, 3][v.k % 3] });
+      if (chonk) v.rig.group.scale.fromArray(src.forBuild ? CHONK_SCALE_V7 : CHONK_SCALE);
     }
     if (v.rig) {
       v.blob.group.visible = false;

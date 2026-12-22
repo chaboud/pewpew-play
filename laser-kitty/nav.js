@@ -8,12 +8,27 @@ const LINKS = [
   ['Career', 'career.html'],
   ['Free Play', 'index.html'],
   ['Cat Lab', 'catlab.html'],
-  ['Engine preview', 'engine.html'],
   ['Credits', 'credits.html'],
 ];
+// THE TWO ENGINES, SIDE BY SIDE (founder, 2026-12-22: "Let's have parallel
+// engine links so a user can go back and forth to try the different
+// engines."). A is the shipping viewer (main.js, index.html); B is our own
+// render engine (engine/, engine.html), a preview that is not at parity
+// (wiki/research/render-engine.md). Each page links to the other one at
+// the same place: the same query (so ?story=1 and ?fps=1 carry over) plus
+// whatever the caller adds (the case being heard, Free Play's room).
+// Nothing is carried but the address: a run in progress starts again.
+export function engineSwitch(extra = {}) {
+  const onB = /(^|\/)engine\.html$/.test(location.pathname);
+  const q = new URLSearchParams(location.search);
+  for (const [k, v] of Object.entries(extra)) { if (v == null) q.delete(k); else q.set(k, String(v)); }
+  const qs = q.toString();
+  return { here: onB ? 'B' : 'A', there: onB ? 'A' : 'B', href: `${onB ? 'index.html' : 'engine.html'}${qs ? `?${qs}` : ''}` };
+}
 // inside the native shells the workshop pages are not in the app
 const IN_APP = !!globalThis.Capacitor?.isNativePlatform?.();
-export function mountNav({ left = '10px', right = null, top = null } = {}) {
+// `place`: () => what to add to the other engine's address (Free Play's room and cats)
+export function mountNav({ left = '10px', right = null, top = null, place = null } = {}) {
   const style = document.createElement('style');
   style.textContent = `
 #nav-btn { position: fixed; z-index: 30; width: 44px; height: 44px; border-radius: 10px;
@@ -33,10 +48,17 @@ export function mountNav({ left = '10px', right = null, top = null } = {}) {
   const ov = document.createElement('div');
   ov.id = 'nav-ov';
   const here = location.pathname.split('/').pop() || 'index.html';
-  ov.innerHTML = LINKS.filter(([, h]) => !IN_APP || (h !== 'catlab.html' && h !== 'engine.html')).map(([n, h]) => `<a href="${h}" class="${h === here ? 'cur' : ''}">${n}</a>`).join('') +
+  const sw = engineSwitch();
+  ov.innerHTML = (IN_APP ? '' : `<a href="${sw.href}" id="nav-eng">Engine ${sw.here} &middot; switch to ${sw.there} &#9656;</a>`) +
+    LINKS.filter(([, h]) => h !== 'engine.html' && (!IN_APP || h !== 'catlab.html')).map(([n, h]) => `<a href="${h}" class="${h === here ? 'cur' : ''}">${n}</a>`).join('') +
     '<button id="nav-close">Back</button>';
   document.body.appendChild(btn);
   document.body.appendChild(ov);
-  btn.onclick = () => ov.classList.add('open');
+  btn.onclick = () => {
+    // the other engine, at this room: read when the menu opens, not when the page did
+    const eng = ov.querySelector('#nav-eng');
+    if (eng && place) eng.href = engineSwitch(place()).href;
+    ov.classList.add('open');
+  };
   ov.querySelector('#nav-close').onclick = () => ov.classList.remove('open');
 }

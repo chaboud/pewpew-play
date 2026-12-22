@@ -2,9 +2,9 @@
 // falling bead of whatever is spilling, and the wet run down a surface's
 // side face from the overflow edge to wherever it lands. Liquid, not fire:
 // no glow, and no shadow from either.
-import { CLS, SHAPE } from '../../../seam.js?v=k79';
-import { part } from '../kit.js?v=k79';
-import { liquidColor } from './liquid.js?v=k79';
+import { CLS, SHAPE } from '../../../seam.js?v=k80';
+import { part } from '../kit.js?v=k80';
+import { liquidColor } from './liquid.js?v=k80';
 
 const wet = (k, clear, shininess, specular) => (clear
   ? k.phong({ shininess: 220, specular, transparent: true, opacity: 0.55 })

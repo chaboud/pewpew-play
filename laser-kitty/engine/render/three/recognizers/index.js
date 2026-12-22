@@ -7,26 +7,26 @@
 // broader signature. Porting a branch = one module + one line here; the
 // audit (scripts/engine/audit.mjs) says which bodies of which rooms still
 // fall through.
-import { CHAIN } from './chain.js?v=k79';
-import spark from './spark.js?v=k79';
-import paint from './paint.js?v=k79';
-import { tv, flatscreen } from './tv.js?v=k79';
-import chandelier from './chandelier.js?v=k79';
-import { fridgeDoor, cabinetDoor } from './doors.js?v=k79';
-import { steelPot, mug, plate } from './kitchenware.js?v=k79';
-import cardboard from './cardboard.js?v=k79';
-import { floorLampShade, tableLamp } from './lamps.js?v=k79';
-import neon from './neon.js?v=k79';
-import windowR from './window.js?v=k79';
-import fixture from './fixtures.js?v=k79';
-import bottle from './bottle.js?v=k79';
-import { droplet, dribble } from './drips.js?v=k79';
-import { martini } from './barware.js?v=k79';
-import { speaker, stereo } from './hifi.js?v=k79';
-import { blindRail, blindSlat } from './blinds.js?v=k79';
-import { planterPiece, dirtClod, standingPlant } from './plants.js?v=k79';
-import { trayTop, trayLegs } from './tvtray.js?v=k79';
-import { snowGlobe, mobilePhone } from './smalls.js?v=k79';
+import { CHAIN } from './chain.js?v=k80';
+import spark from './spark.js?v=k80';
+import paint from './paint.js?v=k80';
+import { tv, flatscreen } from './tv.js?v=k80';
+import chandelier from './chandelier.js?v=k80';
+import { fridgeDoor, cabinetDoor } from './doors.js?v=k80';
+import { steelPot, mug, plate } from './kitchenware.js?v=k80';
+import cardboard from './cardboard.js?v=k80';
+import { floorLampShade, tableLamp } from './lamps.js?v=k80';
+import neon from './neon.js?v=k80';
+import windowR from './window.js?v=k80';
+import fixture from './fixtures.js?v=k80';
+import bottle from './bottle.js?v=k80';
+import { droplet, dribble } from './drips.js?v=k80';
+import { martini } from './barware.js?v=k80';
+import { speaker, stereo } from './hifi.js?v=k80';
+import { blindRail, blindSlat } from './blinds.js?v=k80';
+import { planterPiece, dirtClod, standingPlant } from './plants.js?v=k80';
+import { trayTop, trayLegs } from './tvtray.js?v=k80';
+import { snowGlobe, mobilePhone } from './smalls.js?v=k80';
 
 const ORD = new Map(CHAIN.map((id, k) => [id, k]));
 const RECOGNIZERS = [];

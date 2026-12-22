@@ -1,8 +1,8 @@
 // small things on tables (main.js meshFor: snow globe, mobile phone). The
 // globe is a glass dome over a white base with a tiny tree inside; the
 // phone lies face up and is still glowing.
-import { CLS, SHAPE } from '../../../seam.js?v=k79';
-import { part, near } from '../kit.js?v=k79';
+import { CLS, SHAPE } from '../../../seam.js?v=k80';
+import { part, near } from '../kit.js?v=k80';
 
 export const snowGlobe = {
   name: 'snow-globe',

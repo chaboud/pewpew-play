@@ -6,26 +6,26 @@ import * as THREE from './vendor/three.module.min.js';
 // specifiers to local vendor files — everything stays self-hosted)
 import { EffectComposer } from './vendor/EffectComposer.js';
 import { N8AOPass } from './vendor/N8AO.js';
-import { HazePass, GLOW_LAYER } from './haze.js?v=k79';
-import { LightVolume, installLightVolumeShading } from './lightvol.js?v=k79';
+import { HazePass, GLOW_LAYER } from './haze.js?v=k80';
+import { LightVolume, installLightVolumeShading } from './lightvol.js?v=k80';
 // presentation: the backdrop the room sits in, the drawing style, the
 // tilt-shift (looks.js). Story mode drives it through setPresentation.
-import { installPresentation, setPresentation, BACKDROP_KINDS, STYLE_KINDS } from './looks.js?v=k79';
+import { installPresentation, setPresentation, BACKDROP_KINDS, STYLE_KINDS } from './looks.js?v=k80';
 // cat v2: the rigged/skinned cat (CC-BY toon cat + procedural pose layer,
 // tuned in catlab.html). The glb only loads when the version is selected.
-import { CatRig, kindLook } from './catrig.js?v=k79';
-import { mountNav } from './nav.js?v=k79';
-import { SfxEngine, } from './sfx.js?v=k79';
-import { SIZES as SND_SIZES, SHATTER_SIZES, VOICE_SIZES } from './sfxbank.js?v=k79';
+import { CatRig, kindLook, catVariant, catVariants } from './catrig.js?v=k80';
+import { mountNav } from './nav.js?v=k80';
+import { SfxEngine, } from './sfx.js?v=k80';
+import { SIZES as SND_SIZES, SHATTER_SIZES, VOICE_SIZES } from './sfxbank.js?v=k80';
 // the newer rooms keep their look in their own module (rooms/*.js): this
 // file only asks "does this room's art want this body?" before its own
 // recognizer chain, so a room can be authored without touching meshFor
-import { ROOM_ART } from './rooms/index.js?v=k79';
+import { ROOM_ART } from './rooms/index.js?v=k80';
 // a piece of a broken thing is cut out of that thing's own art (shards.js)
-import { parsePiece, cutPiece, hullGeometry } from './shards.js?v=k79';
+import { parsePiece, cutPiece, hullGeometry } from './shards.js?v=k80';
 // a run as the sim saw it, tick by tick (replay.js): what a leaderboard
 // re-simulates instead of believing a number (ADR-0003)
-import { Recorder, OPS, encode as encodeRun } from './replay.js?v=k79';
+import { Recorder, OPS, encode as encodeRun } from './replay.js?v=k80';
 
 // the game modes (?story=1 the civil trial, ?play=1 Career): the
 // locked-down "actual game" over the same engine. null in Free Play —
@@ -48,7 +48,7 @@ const STATE_TINT = [0x9aa0b0, 0xffe86b, 0xffb347, 0xc792ea, 0xff5a5a, 0x8fd18f, 
 const FLOATS_PER_BODY = 15; // [.., flag, gloss, tint_r] — sim optics drive materials
 const SEED = 42;
 
-const wasm = await WebAssembly.instantiateStreaming(fetch('lk_core.wasm?v=k79'), {});
+const wasm = await WebAssembly.instantiateStreaming(fetch('lk_core.wasm?v=k80'), {});
 const lk = wasm.instance.exports;
 
 // settings: build knobs (cats, weight) rebuild the sim; live knobs stream in
@@ -83,6 +83,15 @@ function saveCfg() {
 // ... This is purely driven by the laser." So a kind is never a button:
 // it is who is in the room (castKinds below).
 const PLAY_MODE = /[?&](story|play)\b/.test(location.search);
+// Free Play opened at a room and a cast by address (?room=2&cats=3): what
+// the other engine's link carries (nav.js), so the two are showing the
+// same thing. Like any pick in the panel, it becomes the saved choice.
+if (!PLAY_MODE) {
+  const q = new URLSearchParams(location.search);
+  // only a room the panel offers
+  if (q.has('room') && document.querySelector(`#s-room option[value="${+q.get('room') | 0}"]`)) cfg.room = +q.get('room') | 0;
+  if (q.has('cats') && +q.get('cats') >= 1) cfg.cats = Math.min(16, +q.get('cats') | 0);
+}
 const KIND_CHONK = 1;
 // A game mode opens on its title screen with a room already playing behind
 // it: build that room first, not whichever one Free Play was left in (the
@@ -139,7 +148,7 @@ let simIdP = null;
 function simId() {
   simIdP ??= (async () => {
     try {
-      const buf = await (await fetch('lk_core.wasm?v=k79')).arrayBuffer();
+      const buf = await (await fetch('lk_core.wasm?v=k80')).arrayBuffer();
       const d = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
       return [...d].map((b) => b.toString(16).padStart(2, '0')).join('');
     } catch { return null; }
@@ -3378,20 +3387,22 @@ function buildDecor(hx, hz, kind) {
 const catViews = new Map(); // body index -> {group, legs, tailSegs, mats, prev, facing}
 // cat v2: the shared glb loads once, on demand; each cat gets a skinned
 // clone that replaces its blob while the setting says v2
-let catRigGltf = null;
+let catRigs = new Map(); // sculpt number -> its loaded source (one, or the mix's several)
 let catRigRequested = '';
 function requestCatRig() {
   if (catRigRequested === cfg.catver) return;
-  catRigRequested = cfg.catver;
-  catRigGltf = null; // rigs already built keep their model; new cats get the new one
-  const variant = parseInt(cfg.catver.slice(1), 10) || 2;
-  CatRig.source(variant).then((g) => {
-    // v7 comes in body types, polygonized on first use: do the ones this
-    // room will need now, at load, not as each cat first appears
-    // (a body per KIND on the cast: a lone Le Chonk's is the chonk's)
-    if (g.forBuild) for (const kind of new Set(castKinds())) g.forBuild(kindLook(kind).build);
-    catRigGltf = g;
-  }).catch((e) => console.error('cat rig load failed', e));
+  const want = (catRigRequested = cfg.catver);
+  catRigs = new Map(); // rigs already built keep their model; new cats get the new one
+  for (const variant of catVariants(want)) {
+    CatRig.source(variant).then((g) => {
+      if (catRigRequested !== want) return; // the setting moved on while this loaded
+      // v7 comes in body types, polygonized on first use: do the ones this
+      // room will need now, at load, not as each cat first appears
+      // (a body per KIND on the cast: a lone Le Chonk's is the chonk's)
+      if (g.forBuild) for (const kind of new Set(castKinds())) g.forBuild(kindLook(kind).build);
+      catRigs.set(variant, g);
+    }).catch((e) => console.error('cat rig load failed', e));
+  }
 }
 // sim brain state (+ ambient act) -> v2 pose table name; null = locomote
 function v2Pose(st, act, crouch) {
@@ -4261,7 +4272,7 @@ function sfxInit() {
   engine = new SfxEngine(ac);
   engine.master.gain.value = cfg.sound ? 0.7 : 0;
   engine.setRoom(cfg.room | 0);
-  engine.loadWorker(new URL('./sfxbank.worker.js?v=k79', import.meta.url));
+  engine.loadWorker(new URL('./sfxbank.worker.js?v=k80', import.meta.url));
   // the recordings (sounds/manifest.json): fetched and decoded in the
   // background; until they are in, and if they never arrive, the bank plays
   if (!/[?&]samples=0/.test(location.search)) engine.loadSamples(new URL('./sounds/', import.meta.url).href);
@@ -5129,14 +5140,14 @@ const damages = {
     // loaded on demand: Free Play fetches neither mode, Career never
     // fetches the courtroom
     if (qs.has('story')) {
-      const { Story } = await import('./story.js?v=k79');
+      const { Story } = await import('./story.js?v=k80');
       game = new Story(api);
     } else {
-      const { Career } = await import('./career.js?v=k79');
+      const { Career } = await import('./career.js?v=k80');
       game = new Career(api);
     }
   } else {
-    mountNav({ left: '114px' }); // after reset + toss
+    mountNav({ left: '114px', place: () => ({ room: cfg.room | 0, cats: cfg.cats | 0 }) }); // after reset + toss
   }
 }
 
@@ -5531,7 +5542,9 @@ function frame(now) {
       // computed story — position, facing, lean, tumble, state pose, speed
       if (cfg.catver !== 'v1') {
         // coat, body and size by kind, then ordinal (catrig.js, KIND_LOOKS)
-        if (!view.rig && catRigGltf) view.rig = CatRig.forKind(catRigGltf, scene, view.kind, view.k, kindSize(view.kind));
+        // which sculpt: the setting's, or under 'mix' this cat's turn (catrig.js)
+        const src = view.rig ? null : catRigs.get(catVariant(cfg.catver, view.k, cfg.room));
+        if (src) view.rig = CatRig.forKind(src, scene, view.kind, view.k, kindSize(view.kind));
         if (view.rig) {
           view.group.visible = false;
           const rg = view.rig.group;

@@ -448,6 +448,21 @@ export const POSES = {
   },
 };
 
+// WHICH SCULPT A CAT IS. The setting ("catver") is 'v1'..'v7', one sculpt
+// for every cat, or 'mix': the cats take turns at the looks the founder
+// singled out (2026-12-22: "I'd like to mix cat types as an option. Our
+// big-eye cat (I think type 7) is pretty great. Fur shell too."). The room
+// is in the deal so that a case with one cat is not always the same one.
+// Kind (coat, body, size) is laid over whichever sculpt a cat is dealt.
+export const MIX_VARIANTS = [7, 6]; // v7 the character cat (big eyes), v6 fur in shells
+export function catVariants(catver) {
+  return catver === 'mix' ? MIX_VARIANTS : [parseInt(String(catver).slice(1), 10) || 2];
+}
+export function catVariant(catver, ordinal = 0, room = 0) {
+  const v = catVariants(catver);
+  return v[(((ordinal | 0) + (room | 0)) % v.length + v.length) % v.length];
+}
+
 export class CatRig {
   static load() {
     if (!gltfPromise) {
@@ -462,10 +477,10 @@ export class CatRig {
   // source hands the constructor one build per cat.
   static source(variant) {
     if (variant === 7) {
-      return import('./catgen7.js?v=k79').then((m) => m.buildCat7Source());
+      return import('./catgen7.js?v=k80').then((m) => m.buildCat7Source());
     }
     if (variant >= 3) {
-      return import('./catgen.js?v=k79').then((m) => m.buildCatSource(variant));
+      return import('./catgen.js?v=k80').then((m) => m.buildCatSource(variant));
     }
     return CatRig.load();
   }
