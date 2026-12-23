@@ -16,14 +16,16 @@
     .hidden { display: none !important; }
     button { font: inherit; color: #0b1020; background: #ffd23a; border: 0; border-radius: 10px; padding: 14px 22px; font-size: 16px; font-weight: 700; cursor: pointer; }
     button.secondary { background: #2b3350; color: #e9ecf5; }
-    #hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; font-size: 13px; line-height: 1.45; text-shadow: 0 1px 2px #000; }
+    #hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; pointer-events: none; font-size: 13px; line-height: 1.45; text-shadow: 0 1px 2px #000; }
     #hud .big { font-size: clamp(20px, 6.4vw, 30px); font-weight: 700; color: #ffd23a; }
     #hud > div:first-child { min-width: 0; }
+    #hud-cells { white-space: nowrap; }
     /* the compass rose (app/compass.ts): small and faint under the score, heading-up */
-    #compass { display: block; width: 40px; height: 40px; margin-top: 4px; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.5)); }
-    #hud .right { text-align: right; flex-shrink: 0; width: min-content; display: flex; flex-direction: column; align-items: flex-end; }
+    #compass { display: block; width: 40px; height: 40px; pointer-events: none; filter: drop-shadow(0 1px 1px rgba(0,0,0,0.5)); }
+    #hud .right { text-align: right; flex: 0 1 auto; min-width: 0; display: flex; flex-direction: column; align-items: flex-end; }
     /* the buttons never wrap: a gear dropped to a line of its own sat under the open panel and could not close it */
-    #hud .btns { display: flex; flex-wrap: nowrap; gap: 6px; margin-top: 6px; }
+    #hud .bar { flex: 0 0 100%; display: flex; justify-content: space-between; align-items: flex-start; margin-top: 4px; }
+    #hud .btns { display: flex; flex-wrap: nowrap; gap: 6px; }
     #hud button { pointer-events: auto; padding: 6px 9px; font-size: 12px; white-space: nowrap; }
     #hud button.on { background: #ff4d6d; color: #fff; }
     #panel { position: fixed; z-index: 21; top: max(110px, calc(env(safe-area-inset-top) + 100px)); right: 12px; width: min(300px, calc(100vw - 24px)); background: rgba(11,16,32,0.94); border: 1px solid #2b3350; border-radius: 12px; padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
@@ -97,11 +99,11 @@
     .spin { width: 10px; height: 10px; flex: 0 0 10px; border-radius: 50%; border: 2px solid #ffd23a; border-right-color: transparent; animation: spin 0.8s linear infinite; will-change: transform; }
     @keyframes spin { to { transform: rotate(360deg); } }
   </style>
-  <script type="module" crossorigin src="./assets/main-NJjutyDq.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/atmosphere-CknOakxX.js">
-  <link rel="modulepreload" crossorigin href="./assets/ropes-CRXLowMV.js">
-  <link rel="modulepreload" crossorigin href="./assets/pose-82E5DHmj.js">
-  <link rel="stylesheet" crossorigin href="./assets/main-B1YZzoPi.css">
+  <script type="module" crossorigin src="./assets/main-BYex-Sts.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/atmosphere-D7Y0b5MS.js">
+  <link rel="modulepreload" crossorigin href="./assets/ropes-D9fgsAUV.js">
+  <link rel="modulepreload" crossorigin href="./assets/pose-0IpF0P7P.js">
+  <link rel="stylesheet" crossorigin href="./assets/main-BCLVlv8o.css">
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -143,19 +145,23 @@
         </form>
         <div id="to-results" class="m-found"></div>
         <div id="m-by" class="segs"></div>
-        <p id="m-to-note">Directions are for entertainment only.</p>
+        <p id="m-to-note"></p>
       </section>
       <section>
         <h2>WHO</h2>
         <div id="kaiju-pick"></div>
         <div id="size-row"></div>
       </section>
+      <section id="m-runs">
+        <label class="m-check"><input type="checkbox" id="save-runs"> <span>Save my runs, to replay and share</span></label>
+        <button id="btn-runs" class="secondary hidden"></button>
+      </section>
       <label id="fresh-row" class="m-check"><input type="checkbox" id="fresh"> <span id="fresh-text"></span></label>
       <details>
         <summary>More</summary>
         <div class="m-more">
           <div id="luggage"></div>
-          <button id="btn-reset">Reset: clear saved runs, wreckage and the maps built for you</button>
+          <button id="btn-reset">Reset: clear the runs you can continue, wreckage and the maps built for you (replays stay)</button>
           <p>A new place is built for you the first time (about a minute), then kept.</p>
           <p id="boot-build"></p>
         </div>
@@ -190,12 +196,14 @@
     <div>
       <div class="big" id="hud-score">$0</div>
       <div id="hud-cells"></div>
-      <div id="hud-compass"></div>
     </div>
     <div class="right">
       <div id="hud-dist">0 m</div>
       <div id="stream" class="hidden"><span class="spin"></span><span class="txt"></span></div>
       <div id="hud-size"></div>
+    </div>
+    <div class="bar">
+      <div id="hud-compass"></div>
       <div class="btns">
         <button id="btn-menu" aria-label="main menu" title="main menu (saves the run)">☰</button>
         <button id="btn-cam">camera</button>
@@ -216,7 +224,7 @@
   <div id="log" class="hidden"><div class="head"><b>flight log</b><span><button id="log-copy">copy</button><button id="log-close" aria-label="close">✕</button></span></div><textarea id="log-text" readonly spellcheck="false"></textarea><p id="log-note"></p></div>
   <div id="scrim" class="hidden"></div>
   <div id="panel" class="hidden"></div>
-  <div id="nav-line" class="hidden"></div>
+  <div id="nav-line"></div>
   <div id="foot"><div id="attribution"></div><div id="status"></div></div>
 </body>
 </html>
