@@ -77,14 +77,16 @@
     #special { position: fixed; right: 30px; bottom: max(200px, calc(env(safe-area-inset-bottom) + 190px)); width: 98px; height: 56px; border-radius: 28px; font-size: 12px; font-weight: 700; touch-action: none; background: #3a2a10; color: #ffd27a; border: 2px solid #d9a032; }
     #special.cool { opacity: 0.45; }
     #breath.on { background: #7fc4ff; color: #041020; box-shadow: 0 0 24px #9fd6ff; }
-    #prof { position: fixed; left: 8px; bottom: max(150px, calc(env(safe-area-inset-bottom) + 140px)); right: 8px; background: rgba(11,16,32,0.92); border: 1px solid #2b3350; border-radius: 10px; padding: 8px 10px; font-size: 10px; line-height: 1.35; color: #d7dbe6; z-index: 5; }
-    #prof pre { margin: 0 0 6px; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, Menlo, monospace; }
-    #prof button { font-size: 11px; padding: 4px 8px; }
-    /* the RAM inventory (app/ram.ts): over the prof readout's place, scrolls if long */
-    #ram { position: fixed; left: 8px; right: 8px; top: max(120px, calc(env(safe-area-inset-top) + 110px)); max-height: 55vh; overflow: auto; background: rgba(11,16,32,0.94); border: 1px solid #2b3350; border-radius: 10px; padding: 8px 10px; font-size: 10px; line-height: 1.35; color: #d7dbe6; z-index: 6; }
-    #ram.hidden { display: none; }
-    #ram pre { margin: 0 0 6px; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, Menlo, monospace; }
-    #ram button { font-size: 11px; padding: 4px 8px; }
+    /* the readouts, the profiler's and the RAM inventory's (app/ram.ts): between the button row and the play controls, whose
+       places are measured (main.ts placeReadouts), so neither is ever covered; the text scrolls under a head that stays,
+       with its copy and its ✕ (founder, 2026-12-23: "too tall. Can't be dismissed") */
+    .readout { position: fixed; left: 8px; right: 8px; top: 170px; max-height: 45vh; display: flex; flex-direction: column; background: rgba(11,16,32,0.92); border: 1px solid #2b3350; border-radius: 10px; font-size: 9px; line-height: 1.35; color: #d7dbe6; z-index: 5; overflow: hidden; }
+    #ram { z-index: 6; }
+    .readout .head { flex: none; display: flex; align-items: center; gap: 6px; padding: 4px 4px 4px 10px; background: #0b1020; border-bottom: 1px solid #2b3350; }
+    .readout .head b { flex: 1; font-size: 11px; }
+    .readout .head button { font-size: 11px; min-width: 40px; min-height: 32px; padding: 4px 10px; }
+    .readout .body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 6px 10px 8px; }
+    .readout pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, Menlo, monospace; }
     #fps { position: fixed; top: 4px; left: 50%; transform: translateX(-50%); font-size: 11px; color: #6f7890; white-space: pre; text-align: center; }
     /* the flight log: over everything, the text selectable for a long-press copy where the clipboard is refused */
     #log { position: fixed; inset: 0; z-index: 60; background: rgba(8, 10, 18, 0.96); display: flex; flex-direction: column; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); box-sizing: border-box; }
@@ -99,7 +101,7 @@
     .spin { width: 10px; height: 10px; flex: 0 0 10px; border-radius: 50%; border: 2px solid #ffd23a; border-right-color: transparent; animation: spin 0.8s linear infinite; will-change: transform; }
     @keyframes spin { to { transform: rotate(360deg); } }
   </style>
-  <script type="module" crossorigin src="./assets/main-BYex-Sts.js"></script>
+  <script type="module" crossorigin src="./assets/main-DyJ4NRCY.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/atmosphere-D7Y0b5MS.js">
   <link rel="modulepreload" crossorigin href="./assets/ropes-D9fgsAUV.js">
   <link rel="modulepreload" crossorigin href="./assets/pose-0IpF0P7P.js">
@@ -219,8 +221,8 @@
   <button id="breath">BREATH</button>
   <button id="special">SPECIAL</button>
   <div id="fps"></div>
-  <div id="prof" class="hidden"><pre></pre><button id="prof-copy">copy json</button></div>
-  <div id="ram" class="hidden"><pre></pre><button id="ram-copy">copy json</button> <button id="ram-close" aria-label="close">✕</button></div>
+  <div id="prof" class="readout hidden"><div class="head"><b>frame</b><button id="prof-copy">copy json</button><button id="prof-close" aria-label="close">✕</button></div><div class="body"><pre></pre></div></div>
+  <div id="ram" class="readout hidden"><div class="head"><b>RAM</b><button id="ram-copy">copy json</button><button id="ram-close" aria-label="close">✕</button></div><div class="body"><pre></pre></div></div>
   <div id="log" class="hidden"><div class="head"><b>flight log</b><span><button id="log-copy">copy</button><button id="log-close" aria-label="close">✕</button></span></div><textarea id="log-text" readonly spellcheck="false"></textarea><p id="log-note"></p></div>
   <div id="scrim" class="hidden"></div>
   <div id="panel" class="hidden"></div>
