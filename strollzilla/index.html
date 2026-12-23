@@ -14,39 +14,8 @@
     html, body { width: 100%; height: 100%; background: #0b1020; color: #e9ecf5; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; overflow: hidden; overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
     #game-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
     .hidden { display: none !important; }
-    #boot { position: fixed; inset: 0; z-index: 50; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(11,16,32,0.92); padding: 24px; text-align: center; }
-    #boot h1 { font-size: 22px; letter-spacing: 0.04em; }
-    /* centred while it fits, scrollable from its top when it does not (a centred flex column overflows upward, out of reach) */
-    #boot { justify-content: flex-start; }
-    #boot > :first-child { margin-top: auto; }
-    #boot > :last-child { margin-bottom: auto; }
-    #kaiju-pick { width: min(560px, 100%); display: flex; flex-direction: column; gap: 8px; }
-    #kaiju-pick .kp-head { color: #d7dbe6; font-size: 13px; }
-    .kp-row { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 4px; }
-    .kp-card { flex: 0 0 132px; scroll-snap-align: start; background: #1b2238; border: 1px solid #2b3350; border-radius: 10px; padding: 8px; display: flex; flex-direction: column; gap: 3px; text-align: left; font-size: 11px; color: #9aa3b8; }
-    .kp-card b { color: #e9ecf5; font-size: 14px; }
-    .kp-card .kp-size { color: #ffd23a; }
-    .kp-card.on { border-color: #ffd23a; }
-    .kp-card.locked { opacity: 0.65; }
-    .kp-card button { margin-top: auto; padding: 6px 8px; font-size: 12px; }
-    .kp-card button:disabled, .kp-up button:disabled { opacity: 0.5; }
-    .kp-ups { display: flex; flex-direction: column; gap: 4px; }
-    .kp-up { display: flex; align-items: center; gap: 8px; font-size: 12px; text-align: left; }
-    .kp-up > span:first-child { flex: 1; }
-    .kp-up small { color: #6f7890; }
-    .kp-dots { color: #ffd23a; letter-spacing: 1px; }
-    .kp-up button { padding: 5px 9px; font-size: 12px; min-width: 76px; }
-    #boot p { color: #9aa3b8; font-size: 13px; max-width: 420px; line-height: 1.5; }
     button { font: inherit; color: #0b1020; background: #ffd23a; border: 0; border-radius: 10px; padding: 14px 22px; font-size: 16px; font-weight: 700; cursor: pointer; }
     button.secondary { background: #2b3350; color: #e9ecf5; }
-    #cities { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-    #cities button { padding: 8px 14px; font-size: 13px; background: #1b2238; color: #9aa3b8; border: 1px solid #2b3350; }
-    #cities button.on { background: #2b3350; color: #ffd23a; border-color: #ffd23a; }
-    #where, #how { display: flex; flex-direction: column; align-items: center; gap: 14px; width: 100%; }
-    #addr-form { display: flex; gap: 8px; width: min(420px, 100%); }
-    #addr { flex: 1; min-width: 0; padding: 10px 12px; font: inherit; font-size: 15px; border-radius: 10px; border: 1px solid #2b3350; background: #1b2238; color: #e9ecf5; }
-    #addr-results { display: flex; flex-direction: column; gap: 6px; width: min(420px, 100%); }
-    #addr-results button { text-align: left; padding: 8px 12px; font-size: 13px; background: #1b2238; color: #e9ecf5; border: 1px solid #2b3350; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #hud { position: fixed; top: max(10px, env(safe-area-inset-top)); left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; font-size: 13px; line-height: 1.45; text-shadow: 0 1px 2px #000; }
     #hud .big { font-size: clamp(20px, 6.4vw, 30px); font-weight: 700; color: #ffd23a; }
     #hud > div:first-child { min-width: 0; }
@@ -102,21 +71,6 @@
     #ram pre { margin: 0 0 6px; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, Menlo, monospace; }
     #ram button { font-size: 11px; padding: 4px 8px; }
     #fps { position: fixed; top: 4px; left: 50%; transform: translateX(-50%); font-size: 11px; color: #6f7890; white-space: pre; text-align: center; }
-    #boot-last { color: #ffb8a8; font-size: 12px; line-height: 1.35; cursor: pointer; }
-    #boot-last.hidden { display: none; }
-    #fresh-row { display: block; margin: 0 0 2px; font-size: 13px; color: #c9cbd6; max-width: 420px; }
-    #fresh-row input { vertical-align: middle; margin-right: 6px; width: 18px; height: 18px; }
-    #fresh-row.fixed { color: #8a93ad; }
-    /* the next new run's size (app/run-size.ts), under the kaiju */
-    #size-row { width: min(560px, 100%); display: flex; flex-direction: column; gap: 2px; text-align: left; font-size: 13px; color: #d7dbe6; }
-    #size-row .sz-head { display: flex; align-items: center; gap: 8px; min-height: 30px; }
-    #size-row .sz-head b { color: #ffd23a; font-size: 15px; }
-    #size-row .sz-head small { flex: 1; color: #6f7890; font-size: 12px; }
-    #size-row .sz-head button { padding: 5px 10px; font-size: 12px; }
-    #size-row input { width: 100%; height: 30px; accent-color: #ffd23a; touch-action: pan-y; }
-    /* destructive and rare: small and quiet, under everything else */
-    #btn-log { font-size: 12px; padding: 8px 12px; margin-bottom: 8px; }
-    #btn-log.alarm { background: #6b1d1d; border-color: #c44; color: #fff; font-weight: bold; }
     /* the flight log: over everything, the text selectable for a long-press copy where the clipboard is refused */
     #log { position: fixed; inset: 0; z-index: 60; background: rgba(8, 10, 18, 0.96); display: flex; flex-direction: column; padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom)); box-sizing: border-box; }
     #log.hidden { display: none; }
@@ -153,44 +107,75 @@
     #stream .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .spin { width: 10px; height: 10px; flex: 0 0 10px; border-radius: 50%; border: 2px solid #ffd23a; border-right-color: transparent; animation: spin 0.8s linear infinite; will-change: transform; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    #btn-reset { font-size: 12px; padding: 8px 12px; background: transparent; border: 1px solid #3a4160; color: #9aa0b8; font-weight: normal; }
   </style>
-  <script type="module" crossorigin src="./assets/main-DP0C20R2.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/atmosphere-3BproIHO.js">
-  <link rel="modulepreload" crossorigin href="./assets/ropes-lDl0T3Wq.js">
-  <link rel="modulepreload" crossorigin href="./assets/pose-Dqwyii82.js">
+  <script type="module" crossorigin src="./assets/main-B1HVXSow.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/atmosphere-B9oJTsWJ.js">
+  <link rel="modulepreload" crossorigin href="./assets/ropes-CgnRYc6W.js">
+  <link rel="modulepreload" crossorigin href="./assets/pose-DgpjlROl.js">
+  <link rel="stylesheet" crossorigin href="./assets/main-CG-1IgaC.css">
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
   <div id="boot">
-    <h1 id="boot-title">Strollzilla: Kaiju Country</h1>
-    <p id="boot-stats">loading the city…</p>
-    <p id="boot-last" class="hidden"></p>
-    <p>You are big. The city is real. Walk into things.</p>
-    <div id="cities"></div>
-    <button id="btn-continue" class="hidden">Continue</button>
-    <div id="kaiju-pick"></div>
-    <div id="size-row"></div>
-    <div id="where">
-      <button id="btn-couch">Start in this city</button>
-      <form id="addr-form">
-        <input id="addr" disabled type="search" placeholder="Start at an address, a place, or lat, lon" autocomplete="street-address" enterkeyhint="go">
-        <button type="submit" disabled>Go</button>
-      </form>
-      <div id="addr-results"></div>
-      <button id="btn-here" class="secondary">Start where I am</button>
-    </div>
-    <div id="how" class="hidden">
-      <p id="how-where"></p>
-      <button id="btn-how-couch">Couch: the stick</button>
-      <button id="btn-how-walk" class="secondary">Walk it: your real steps (GPS)</button>
-      <button id="btn-how-back" class="secondary">back</button>
-    </div>
-    <!-- outside both: it is set before the place and still there at couch or walk (founder, 2026-10-11) -->
-    <label id="fresh-row"><input type="checkbox" id="fresh"> <span id="fresh-text">Start fresh: forget the wreck saved where you start</span></label>
-    <button id="btn-log" class="secondary hidden">Copy the last run's log</button>
-    <button id="btn-reset" class="secondary">Reset: clear saved runs, wreckage and the maps built for you</button>
-    <p>Pick where, then how. A new place is built for you the first time (about a minute), then kept. Walking copies your real steps from wherever the kaiju starts; from where you stand, it follows you. Keep the screen on while walking.</p>
+    <div id="boot-page"><div class="m-col">
+      <h1 id="boot-title">STROLLZILLA</h1>
+      <p class="m-tag">You are big. The city is real.</p>
+      <p id="boot-last" class="hidden"></p>
+      <button id="btn-log" class="secondary hidden">Copy the last run's log</button>
+      <section>
+        <h2>WHERE</h2>
+        <div id="m-where" class="segs"></div>
+        <div id="m-place" class="hidden">
+          <form id="addr-form" class="m-find">
+            <input id="addr" type="search" placeholder="An address, a place, or lat, lon" autocomplete="street-address" enterkeyhint="search">
+            <button type="submit">Find</button>
+          </form>
+          <div id="addr-results" class="m-found"></div>
+        </div>
+        <p id="m-where-note"></p>
+        <p id="boot-stats">loading the city…</p>
+      </section>
+      <section>
+        <h2>WHEN</h2>
+        <div id="m-when" class="segs"></div>
+        <label id="m-hour-row" class="m-row"><input id="m-hour" type="range" min="0" max="24" step="0.25" aria-label="time of day"><output id="m-hour-v"></output></label>
+        <p id="m-when-note"></p>
+      </section>
+      <section>
+        <h2>HOW</h2>
+        <div id="m-how" class="segs"></div>
+        <p id="m-how-note"></p>
+      </section>
+      <section id="m-trip" class="hidden">
+        <h2>GOING SOMEWHERE?</h2>
+        <form id="to-form" class="m-find">
+          <input id="to" type="search" placeholder="Optional: where to" autocomplete="off" enterkeyhint="search">
+          <button type="submit">Find</button>
+        </form>
+        <div id="to-results" class="m-found"></div>
+        <div id="m-by" class="segs"></div>
+        <p>Directions are for entertainment only.</p>
+      </section>
+      <section>
+        <h2>WHO</h2>
+        <div id="kaiju-pick"></div>
+        <div id="size-row"></div>
+      </section>
+      <label id="fresh-row" class="m-check"><input type="checkbox" id="fresh"> <span id="fresh-text"></span></label>
+      <details>
+        <summary>More</summary>
+        <div class="m-more">
+          <label class="m-check"><input type="checkbox" id="debug-on"> <span>Debug: every kaiju, any size, stars or not</span></label>
+          <button id="btn-reset">Reset: clear saved runs, wreckage and the maps built for you</button>
+          <p>A new place is built for you the first time (about a minute), then kept.</p>
+          <p id="boot-build"></p>
+        </div>
+      </details>
+    </div></div>
+    <div id="startbar"><div class="m-col">
+      <p id="m-sum"></p>
+      <div class="m-go"><button id="btn-continue" class="hidden">Continue</button><button id="btn-start" disabled>Loading…</button></div>
+    </div></div>
   </div>
   <div id="loading" class="hidden" role="status" aria-live="polite">
     <div class="ld-card">
