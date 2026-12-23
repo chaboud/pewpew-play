@@ -4995,7 +4995,10 @@ ${Dh}
           }
           // painted, or concrete, asphalt, stone by its roughness (look.y): a little grain so a deck is not a plastic slab
           float rg = rough > 0.0 ? rough : 0.4;
-          s.albedo = col * (0.94 + 0.12 * mix(0.5, vnoise(wp.xz * 0.9 + wp.y * 0.3), aa(fw, 1.1)) * step(0.6, rg)); s.metal = 0.0; s.rough = rg; return s;
+          // (two upright planes on a wall, the plan on a deck: one noise slid along with the height was constant on lines
+          // that lean, and every round shaft was a barber's pole)
+          float gn = abs(n.y) > 0.72 ? vnoise(wp.xz * 0.9) : 0.5 * (vnoise(wp.xy * 0.9) + vnoise(wp.zy * 0.9 + 17.0));
+          s.albedo = col * (0.94 + 0.12 * mix(0.5, gn, aa(fw, 1.1)) * step(0.6, rg)); s.metal = 0.0; s.rough = rg; return s;
         }
         // what a landmark's painted finish is laid with (LandmarkLook.lay, rules.ts layWord): its own coordinates, a repeat of
         // S metres, near only; from afar it is its average, so nothing shimmers and nothing swaps
@@ -5093,6 +5096,9 @@ ${Dh}
             float pt = 1.0 - smoothstep(0.2, 0.2 + e * 2.0, length(fq - 0.5 - (vec2(h, fract(h * 7.3)) - 0.5) * 0.5));
             float flash = step(0.9, fract(h * 13.0 + t * (0.6 + h)));
             a = 0.12 + mix(0.1, pt * flash * 6.0, aa(fw, S * 0.4));
+          } else if (pat > 9.5) { // wash: floodlamps round its foot, three of them: the sides they stand at are bright, and it thins with height
+            float r = max(length(n.xz), 0.02), side = max(n.x, max(-0.5 * n.x + 0.866 * n.z, -0.5 * n.x - 0.866 * n.z)) / r;
+            a = (level ? 0.6 : 0.4 + 0.6 * smoothstep(0.45, 1.0, side)) * mix(1.0, 0.5, clamp(v / (S * 40.0), 0.0, 1.0));
           } else { // cycle: the colours of the wheel running along it
             c = mix(col, glowHue(u / (S * 6.0) + t * 0.08), 0.85);
           }
