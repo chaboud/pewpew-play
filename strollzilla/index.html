@@ -78,47 +78,23 @@
     #log .head button { margin-left: 8px; }
     #log textarea { flex: 1; width: 100%; box-sizing: border-box; font: 11px/1.35 ui-monospace, Menlo, monospace; color: #cfd3e6; background: #11141f; border: 1px solid #2b3150; border-radius: 6px; padding: 8px; white-space: pre; overflow: auto; -webkit-user-select: text; user-select: text; }
     #log-note { color: #9aa0b8; font-size: 12px; margin: 6px 0 0; }
-    /* the loading screen (app/loading.ts): over everything but the log, opaque, fading out once the first frames drew */
-    #loading { position: fixed; inset: 0; z-index: 55; display: flex; align-items: center; justify-content: center; background: #0b1020; padding: 16px; transition: opacity 0.4s; overflow-y: auto; }
-    #loading.fade { opacity: 0; pointer-events: none; }
-    .ld-card { width: min(440px, 100%); display: flex; flex-direction: column; gap: 10px; text-align: left; }
-    .ld-title { font-size: 15px; color: #9aa3b8; letter-spacing: 0.03em; }
-    .ld-step { font-size: 22px; font-weight: 700; color: #ffd23a; line-height: 1.25; }
-    .ld-detail { font-size: 13px; color: #d7dbe6; min-height: 1.4em; overflow-wrap: anywhere; }
-    .ld-bar { position: relative; height: 12px; border-radius: 6px; background: #1b2238; overflow: hidden; border: 1px solid #2b3350; }
-    .ld-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #ffd23a; transition: width 0.3s; }
-    /* a sweep the compositor runs: it keeps moving while a long step holds the page's thread */
-    .ld-sweep { position: absolute; top: 0; bottom: 0; left: 0; width: 30%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.45), transparent); animation: ld-sweep 1.3s linear infinite; will-change: transform; }
-    .ld-bar.stopped .ld-sweep { display: none; }
-    @keyframes ld-sweep { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
-    .ld-clock { font-size: 13px; color: #9aa3b8; text-align: right; font-variant-numeric: tabular-nums; }
-    .ld-steps { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-    .ld-steps li { display: flex; gap: 8px; color: #5d6580; }
-    .ld-steps li.done { color: #8fd18f; }
-    .ld-steps li.now { color: #e9ecf5; }
-    .ld-steps li.failed { color: #ffb8a8; }
-    .ld-steps .ld-m { width: 1em; text-align: center; }
-    .ld-steps span:nth-child(2) { flex: 1; }
-    .ld-steps .ld-s { color: #6f7890; font-variant-numeric: tabular-nums; }
-    .ld-slow { font-size: 12px; color: #c9cbd6; line-height: 1.45; margin: 0; }
-    .ld-err { font-size: 13px; color: #ffb8a8; line-height: 1.45; margin: 0; overflow-wrap: anywhere; }
     /* a square being built mid-run (app/tiles.ts): a small pill under the distance, a spinner the compositor turns */
     #stream { display: inline-flex; align-items: center; gap: 6px; margin-top: 4px; padding: 3px 8px; border-radius: 10px; background: rgba(11,16,32,0.7); font-size: 11px; color: #d7dbe6; max-width: 46vw; }
     #stream .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .spin { width: 10px; height: 10px; flex: 0 0 10px; border-radius: 50%; border: 2px solid #ffd23a; border-right-color: transparent; animation: spin 0.8s linear infinite; will-change: transform; }
     @keyframes spin { to { transform: rotate(360deg); } }
   </style>
-  <script type="module" crossorigin src="./assets/main-B1HVXSow.js"></script>
+  <script type="module" crossorigin src="./assets/main-DxkkF5I8.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/atmosphere-B9oJTsWJ.js">
   <link rel="modulepreload" crossorigin href="./assets/ropes-CgnRYc6W.js">
   <link rel="modulepreload" crossorigin href="./assets/pose-DgpjlROl.js">
-  <link rel="stylesheet" crossorigin href="./assets/main-CG-1IgaC.css">
+  <link rel="stylesheet" crossorigin href="./assets/main-BgeE7Zf7.css">
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
   <div id="boot">
     <div id="boot-page"><div class="m-col">
-      <h1 id="boot-title">STROLLZILLA</h1>
+      <h1 id="boot-title"><img src="./splash/title.svg" alt="Strollzilla" width="760" height="400" /></h1>
       <p class="m-tag">You are big. The city is real.</p>
       <p id="boot-last" class="hidden"></p>
       <button id="btn-log" class="secondary hidden">Copy the last run's log</button>
@@ -177,17 +153,24 @@
       <div class="m-go"><button id="btn-continue" class="hidden">Continue</button><button id="btn-start" disabled>Loading…</button></div>
     </div></div>
   </div>
-  <div id="loading" class="hidden" role="status" aria-live="polite">
+  <!-- the splash and loading screen (app/loading.ts, app/splash.css; the art: scripts/splash/gen.mjs). It is up from the
+       first paint, before the game's bundle has come, and loading.ts takes it away when it runs. -->
+  <div id="loading" class="first" role="status" aria-live="polite">
+    <div class="sp-stage" aria-hidden="true">
+      <picture><source media="(min-aspect-ratio: 1/1)" srcset="./splash/landscape.svg"><img class="sp-art" src="./splash/portrait.svg" alt="" fetchpriority="high"></picture>
+      <div class="sp-air"><img class="sp-plane" src="./splash/plane.svg" alt=""><img class="sp-tracer" src="./splash/tracer.svg" alt=""></div>
+    </div>
+    <img class="sp-title" src="./splash/title.svg" alt="Strollzilla" width="760" height="400" fetchpriority="high">
     <div class="ld-card">
-      <div class="ld-title"></div>
-      <div class="ld-step"></div>
-      <div class="ld-detail"></div>
+      <div class="ld-top"><span class="ld-title">Directions to your city</span><span class="ld-clock"></span></div>
+      <div class="ld-now"><span class="ld-n">1</span><div class="ld-step">unfolding the map</div></div>
+      <div class="ld-detail">downloading the game</div>
       <div class="ld-bar"><div class="ld-fill"></div><div class="ld-sweep"></div></div>
-      <div class="ld-clock">0 s</div>
-      <ul class="ld-steps"></ul>
       <p class="ld-slow hidden"></p>
+      <p class="ld-wait">Still coming down: this connection is slow. If nothing changes, reload the page.</p>
       <p class="ld-err hidden"></p>
       <button class="ld-back hidden">Back to the start</button>
+      <details class="ld-more"><summary>all the directions</summary><ol class="ld-steps"></ol></details>
     </div>
   </div>
   <div id="hud" class="hidden">
