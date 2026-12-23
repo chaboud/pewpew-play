@@ -48,6 +48,19 @@
     #panel label span { color: #ffd23a; }
     #panel input[type=range] { width: 100%; }
     #panel button { padding: 8px 12px; font-size: 13px; }
+    /* the advanced nonsense, and what takes the combination (app/access.ts, ADR-0060): there, and not shown */
+    #panel:not(.advanced) .adv, #panel:not(.open-luggage) .lug-only { display: none; }
+    #panel #set-advanced { width: 20px; height: 20px; accent-color: #ffd23a; }
+    #panel .note { color: #ffd27a; font-size: 11px; line-height: 1.35; }
+    #panel .note:empty { display: none; }
+    .lug { display: flex; flex-direction: column; gap: 4px; width: 100%; font-size: 13px; }
+    .lug form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+    .lug label { flex: 1 0 auto; white-space: nowrap; color: #d7dbe6; }
+    /* 16 px: under it an iPhone zooms the page to the box */
+    .lug input { flex: 1 1 124px; min-width: 0; width: 124px; padding: 6px 8px; font: inherit; font-size: 16px; border-radius: 8px; border: 1px solid #343a58; background: #151a2c; color: #e9ecf5; -webkit-user-select: text; user-select: text; }
+    .lug button { padding: 8px 12px; font-size: 13px; }
+    .lug p { color: #a9b1c6; font-size: 12px; line-height: 1.35; }
+    .lug p:empty { display: none; }
     /* one stack, so a status that wraps pushes the attribution up instead of printing over it */
     #foot { position: fixed; bottom: max(8px, env(safe-area-inset-bottom)); left: 8px; right: 8px; display: flex; flex-direction: column; gap: 3px; text-align: center; pointer-events: none; text-shadow: 0 1px 2px #000; }
     #status { font-size: 12px; color: #9aa3b8; }
@@ -84,11 +97,11 @@
     .spin { width: 10px; height: 10px; flex: 0 0 10px; border-radius: 50%; border: 2px solid #ffd23a; border-right-color: transparent; animation: spin 0.8s linear infinite; will-change: transform; }
     @keyframes spin { to { transform: rotate(360deg); } }
   </style>
-  <script type="module" crossorigin src="./assets/main-pQLuT3vp.js"></script>
-  <link rel="modulepreload" crossorigin href="./assets/atmosphere-CAqWMH0m.js">
-  <link rel="modulepreload" crossorigin href="./assets/ropes-DWWvq_tV.js">
-  <link rel="modulepreload" crossorigin href="./assets/pose-ByQOC8YG.js">
-  <link rel="stylesheet" crossorigin href="./assets/main-wQ8fihp-.css">
+  <script type="module" crossorigin src="./assets/main-NJjutyDq.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/atmosphere-CknOakxX.js">
+  <link rel="modulepreload" crossorigin href="./assets/ropes-CRXLowMV.js">
+  <link rel="modulepreload" crossorigin href="./assets/pose-82E5DHmj.js">
+  <link rel="stylesheet" crossorigin href="./assets/main-B1YZzoPi.css">
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
@@ -141,7 +154,7 @@
       <details>
         <summary>More</summary>
         <div class="m-more">
-          <label class="m-check"><input type="checkbox" id="debug-on"> <span>Debug: every kaiju, any size, stars or not</span></label>
+          <div id="luggage"></div>
           <button id="btn-reset">Reset: clear saved runs, wreckage and the maps built for you</button>
           <p>A new place is built for you the first time (about a minute), then kept.</p>
           <p id="boot-build"></p>
@@ -186,8 +199,9 @@
       <div class="btns">
         <button id="btn-menu" aria-label="main menu" title="main menu (saves the run)">☰</button>
         <button id="btn-cam">camera</button>
-        <button id="btn-dbg">DBG</button>
-        <button id="btn-prof">prof</button>
+        <button id="btn-dbg" class="adv hidden">DBG</button>
+        <button id="btn-prof" class="adv hidden">prof</button>
+        <button id="btn-nav" aria-label="go somewhere" title="go somewhere"></button>
         <button id="btn-gear" aria-label="settings">⚙</button>
       </div>
     </div>
@@ -202,6 +216,7 @@
   <div id="log" class="hidden"><div class="head"><b>flight log</b><span><button id="log-copy">copy</button><button id="log-close" aria-label="close">✕</button></span></div><textarea id="log-text" readonly spellcheck="false"></textarea><p id="log-note"></p></div>
   <div id="scrim" class="hidden"></div>
   <div id="panel" class="hidden"></div>
+  <div id="nav-line" class="hidden"></div>
   <div id="foot"><div id="attribution"></div><div id="status"></div></div>
 </body>
 </html>
