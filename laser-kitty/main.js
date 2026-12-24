@@ -6,26 +6,26 @@ import * as THREE from './vendor/three.module.min.js';
 // specifiers to local vendor files — everything stays self-hosted)
 import { EffectComposer } from './vendor/EffectComposer.js';
 import { N8AOPass } from './vendor/N8AO.js';
-import { HazePass, GLOW_LAYER } from './haze.js?v=k80';
-import { LightVolume, installLightVolumeShading } from './lightvol.js?v=k80';
+import { HazePass, GLOW_LAYER } from './haze.js?v=k81';
+import { LightVolume, installLightVolumeShading } from './lightvol.js?v=k81';
 // presentation: the backdrop the room sits in, the drawing style, the
 // tilt-shift (looks.js). Story mode drives it through setPresentation.
-import { installPresentation, setPresentation, BACKDROP_KINDS, STYLE_KINDS } from './looks.js?v=k80';
+import { installPresentation, setPresentation, BACKDROP_KINDS, STYLE_KINDS } from './looks.js?v=k81';
 // cat v2: the rigged/skinned cat (CC-BY toon cat + procedural pose layer,
 // tuned in catlab.html). The glb only loads when the version is selected.
-import { CatRig, kindLook, catVariant, catVariants } from './catrig.js?v=k80';
-import { mountNav } from './nav.js?v=k80';
-import { SfxEngine, } from './sfx.js?v=k80';
-import { SIZES as SND_SIZES, SHATTER_SIZES, VOICE_SIZES } from './sfxbank.js?v=k80';
+import { CatRig, kindLook, catVariant, catVariants } from './catrig.js?v=k81';
+import { mountNav, mountEngineSetting } from './nav.js?v=k81';
+import { SfxEngine, } from './sfx.js?v=k81';
+import { SIZES as SND_SIZES, SHATTER_SIZES, VOICE_SIZES } from './sfxbank.js?v=k81';
 // the newer rooms keep their look in their own module (rooms/*.js): this
 // file only asks "does this room's art want this body?" before its own
 // recognizer chain, so a room can be authored without touching meshFor
-import { ROOM_ART } from './rooms/index.js?v=k80';
+import { ROOM_ART } from './rooms/index.js?v=k81';
 // a piece of a broken thing is cut out of that thing's own art (shards.js)
-import { parsePiece, cutPiece, hullGeometry } from './shards.js?v=k80';
+import { parsePiece, cutPiece, hullGeometry } from './shards.js?v=k81';
 // a run as the sim saw it, tick by tick (replay.js): what a leaderboard
 // re-simulates instead of believing a number (ADR-0003)
-import { Recorder, OPS, encode as encodeRun } from './replay.js?v=k80';
+import { Recorder, OPS, encode as encodeRun } from './replay.js?v=k81';
 
 // the game modes (?story=1 the civil trial, ?play=1 Career): the
 // locked-down "actual game" over the same engine. null in Free Play —
@@ -48,7 +48,7 @@ const STATE_TINT = [0x9aa0b0, 0xffe86b, 0xffb347, 0xc792ea, 0xff5a5a, 0x8fd18f, 
 const FLOATS_PER_BODY = 15; // [.., flag, gloss, tint_r] — sim optics drive materials
 const SEED = 42;
 
-const wasm = await WebAssembly.instantiateStreaming(fetch('lk_core.wasm?v=k80'), {});
+const wasm = await WebAssembly.instantiateStreaming(fetch('lk_core.wasm?v=k81'), {});
 const lk = wasm.instance.exports;
 
 // settings: build knobs (cats, weight) rebuild the sim; live knobs stream in
@@ -84,7 +84,7 @@ function saveCfg() {
 // it is who is in the room (castKinds below).
 const PLAY_MODE = /[?&](story|play)\b/.test(location.search);
 // Free Play opened at a room and a cast by address (?room=2&cats=3): what
-// the other engine's link carries (nav.js), so the two are showing the
+// the engine setting carries to the other engine (nav.js), so the two show the
 // same thing. Like any pick in the panel, it becomes the saved choice.
 if (!PLAY_MODE) {
   const q = new URLSearchParams(location.search);
@@ -148,7 +148,7 @@ let simIdP = null;
 function simId() {
   simIdP ??= (async () => {
     try {
-      const buf = await (await fetch('lk_core.wasm?v=k80')).arrayBuffer();
+      const buf = await (await fetch('lk_core.wasm?v=k81')).arrayBuffer();
       const d = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
       return [...d].map((b) => b.toString(16).padStart(2, '0')).join('');
     } catch { return null; }
@@ -4272,7 +4272,7 @@ function sfxInit() {
   engine = new SfxEngine(ac);
   engine.master.gain.value = cfg.sound ? 0.7 : 0;
   engine.setRoom(cfg.room | 0);
-  engine.loadWorker(new URL('./sfxbank.worker.js?v=k80', import.meta.url));
+  engine.loadWorker(new URL('./sfxbank.worker.js?v=k81', import.meta.url));
   // the recordings (sounds/manifest.json): fetched and decoded in the
   // background; until they are in, and if they never arrive, the bank plays
   if (!/[?&]samples=0/.test(location.search)) engine.loadSamples(new URL('./sounds/', import.meta.url).href);
@@ -5140,15 +5140,18 @@ const damages = {
     // loaded on demand: Free Play fetches neither mode, Career never
     // fetches the courtroom
     if (qs.has('story')) {
-      const { Story } = await import('./story.js?v=k80');
+      const { Story } = await import('./story.js?v=k81');
       game = new Story(api);
     } else {
-      const { Career } = await import('./career.js?v=k80');
+      const { Career } = await import('./career.js?v=k81');
       game = new Career(api);
     }
   } else {
-    mountNav({ left: '114px', place: () => ({ room: cfg.room | 0, cats: cfg.cats | 0 }) }); // after reset + toss
+    mountNav({ left: '114px' }); // after reset + toss
   }
+  // the engine, as the first row of the settings (nav.js): the other one
+  // reopens at this case (a game mode's own `place`) or this room and cast
+  mountEngineSetting(panel, () => (PLAY_MODE ? game?.shell?.host?.place?.() || {} : { room: cfg.room | 0, cats: cfg.cats | 0 }));
 }
 
 // arrow keys pan too (founder): held arrows glide the vantage. Signs

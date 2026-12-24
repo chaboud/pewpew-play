@@ -6,8 +6,6 @@
 //
 // Free Play never constructs a RunShell, so none of this costs it anything.
 
-import { engineSwitch } from './nav.js?v=k80';
-
 export const RUN_SECONDS = 180;
 
 // Inside the native shells (shell/, Capacitor) the workshop pages are not in
@@ -27,8 +25,6 @@ const css = `
 .ck-btn { margin-top: 14px; padding: 10px 22px; border-radius: 10px; border: 1px solid #53c8d8;
   background: rgba(40,80,90,0.5); color: #bff2fa; font: 700 15px system-ui, sans-serif; }
 .ck-btn.dim { border-color: #3a3644; color: #8a8798; background: rgba(30,27,38,0.8); }
-.ck-eng { display: block; box-sizing: border-box; text-decoration: none; font-size: 13.5px; }
-.ck-eng small { display: block; font: 500 10.5px system-ui, sans-serif; letter-spacing: 0.06em; opacity: 0.75; margin-top: 2px; }
 #ck-timer { position: fixed; top: calc(env(safe-area-inset-top, 8px) + 52px); left: 0; right: 0;
   text-align: center; z-index: 5; pointer-events: none;
   font: 700 17px ui-monospace, monospace; color: #7dffd0; text-shadow: 0 2px 5px #000; }
@@ -258,15 +254,12 @@ export class RunShell {
     if (this.coach) for (const el of [this.coach.laserEl, this.coach.lookEl, this.coach.nudgeEl]) el.style.visibility = 'hidden';
     const panel = document.getElementById('panel');
     const ov = this.overlay();
-    // the other engine, at this level (nav.js); not offered inside the apps
-    const eng = IN_APP ? null : engineSwitch(this.host.place?.() || {});
     ov.innerHTML = `<h1>PAUSED</h1>
       <div class="sub">${this.host.pauseTitle()} &middot; ${this.timerEl.textContent} left</div>
       <div style="display:flex;flex-direction:column;gap:8px;width:min(300px,80vw)">
         <button class="ck-btn" id="ck-resume">Resume</button>
-        <button class="ck-btn dim" id="ck-gfx">Graphics settings</button>
+        <button class="ck-btn dim" id="ck-gfx">Settings</button>
         <button class="ck-btn dim" id="ck-quit">${this.host.quitLabel}</button>
-        ${eng ? `<a class="ck-btn dim ck-eng" id="ck-eng" href="${eng.href}">Engine ${eng.here} &middot; switch to ${eng.there} &#9656;<small>starts this one again</small></a>` : ''}
       </div>`;
     ov.querySelector('#ck-resume').onclick = () => {
       if (panel) panel.classList.remove('open');

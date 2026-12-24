@@ -10,14 +10,21 @@ const LINKS = [
   ['Cat Lab', 'catlab.html'],
   ['Credits', 'credits.html'],
 ];
-// THE TWO ENGINES, SIDE BY SIDE (founder, 2026-12-22: "Let's have parallel
-// engine links so a user can go back and forth to try the different
-// engines."). A is the shipping viewer (main.js, index.html); B is our own
-// render engine (engine/, engine.html), a preview that is not at parity
-// (wiki/research/render-engine.md). Each page links to the other one at
-// the same place: the same query (so ?story=1 and ?fps=1 carry over) plus
-// whatever the caller adds (the case being heard, Free Play's room).
-// Nothing is carried but the address: a run in progress starts again.
+// THE TWO ENGINES. A is the shipping viewer (main.js, index.html); B is
+// our own render engine (engine/, engine.html), a preview that is not at
+// parity (wiki/research/render-engine.md). Which one a player is on is a
+// SETTING (founder, 2026-12-24: "Make the engine toggle a setting in our
+// setting menu"; two days earlier: "parallel engine links so a user can
+// go back and forth to try the different engines"): one row at the top of
+// the settings panel on both, mountEngineSetting below. Picking the other
+// one reopens the game there AT THE SAME PLACE: the same query (so
+// ?story=1 and ?fps=1 carry over) plus whatever the caller's `place` adds
+// (the case being heard, Free Play's room). Nothing is carried but the
+// address: a run in progress starts again.
+//
+// The pick is remembered (lk-settings.engine) and the front doors honour
+// it (play.html, story.html, career.html). An address that names an
+// engine's own page always gets that engine, whatever was picked.
 export function engineSwitch(extra = {}) {
   const onB = /(^|\/)engine\.html$/.test(location.pathname);
   const q = new URLSearchParams(location.search);
@@ -25,10 +32,39 @@ export function engineSwitch(extra = {}) {
   const qs = q.toString();
   return { here: onB ? 'B' : 'A', there: onB ? 'A' : 'B', href: `${onB ? 'index.html' : 'engine.html'}${qs ? `?${qs}` : ''}` };
 }
+// One row for a settings panel: "Engine", A or B. The row shows the engine
+// this page IS. `place`: () => what to add to the other engine's address.
+// This is the one key the engine's page writes to the shipping viewer's
+// save, and it writes only that key. Not offered inside the native apps.
+const SETTINGS_KEY = 'lk-settings';
+export function mountEngineSetting(panel, place = null) {
+  if (IN_APP || !panel) return;
+  const here = engineSwitch().here;
+  const box = document.createElement('div');
+  box.id = 's-engine-row';
+  box.innerHTML = `<label for="s-engine">Engine</label>
+    <div class="row"><select id="s-engine" style="flex:1;background:#241f31;color:#cfd4e6;border:1px solid #3a3644;border-radius:6px;padding:4px;">
+      <option value="A">A &middot; classic</option>
+      <option value="B">B &middot; new (preview, no sound yet)</option>
+    </select></div>
+    <div class="note" style="margin:4px 0 6px">Switching reopens the game on the other engine, here. A run in progress starts again.</div>`;
+  const h = panel.querySelector('h3');
+  if (h) h.after(box); else panel.prepend(box);
+  const sel = box.querySelector('#s-engine');
+  sel.value = here;
+  sel.addEventListener('change', () => {
+    if (sel.value === here) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
+      saved.engine = sel.value;
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(saved));
+    } catch {}
+    location.href = engineSwitch(place ? place() : {}).href;
+  });
+}
 // inside the native shells the workshop pages are not in the app
 const IN_APP = !!globalThis.Capacitor?.isNativePlatform?.();
-// `place`: () => what to add to the other engine's address (Free Play's room and cats)
-export function mountNav({ left = '10px', right = null, top = null, place = null } = {}) {
+export function mountNav({ left = '10px', right = null, top = null } = {}) {
   const style = document.createElement('style');
   style.textContent = `
 #nav-btn { position: fixed; z-index: 30; width: 44px; height: 44px; border-radius: 10px;
@@ -48,17 +84,10 @@ export function mountNav({ left = '10px', right = null, top = null, place = null
   const ov = document.createElement('div');
   ov.id = 'nav-ov';
   const here = location.pathname.split('/').pop() || 'index.html';
-  const sw = engineSwitch();
-  ov.innerHTML = (IN_APP ? '' : `<a href="${sw.href}" id="nav-eng">Engine ${sw.here} &middot; switch to ${sw.there} &#9656;</a>`) +
-    LINKS.filter(([, h]) => h !== 'engine.html' && (!IN_APP || h !== 'catlab.html')).map(([n, h]) => `<a href="${h}" class="${h === here ? 'cur' : ''}">${n}</a>`).join('') +
+  ov.innerHTML = LINKS.filter(([, h]) => !IN_APP || h !== 'catlab.html').map(([n, h]) => `<a href="${h}" class="${h === here ? 'cur' : ''}">${n}</a>`).join('') +
     '<button id="nav-close">Back</button>';
   document.body.appendChild(btn);
   document.body.appendChild(ov);
-  btn.onclick = () => {
-    // the other engine, at this room: read when the menu opens, not when the page did
-    const eng = ov.querySelector('#nav-eng');
-    if (eng && place) eng.href = engineSwitch(place()).href;
-    ov.classList.add('open');
-  };
+  btn.onclick = () => ov.classList.add('open');
   ov.querySelector('#nav-close').onclick = () => ov.classList.remove('open');
 }

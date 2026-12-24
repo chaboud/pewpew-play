@@ -1,7 +1,7 @@
 // barware (main.js meshFor: martini glass): a cone bowl on a stem with a
 // clear pour inside. Glass casts no shadow.
-import { CLS } from '../../../seam.js?v=k80';
-import { part, near } from '../kit.js?v=k80';
+import { CLS } from '../../../seam.js?v=k81';
+import { part, near } from '../kit.js?v=k81';
 
 export const martini = {
   name: 'martini',

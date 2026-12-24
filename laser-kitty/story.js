@@ -26,12 +26,11 @@
 // medal toasts use is where exhibits call themselves out, and the two
 // modes keep separate saves ('lk-story' here, 'lk-career' there).
 
-import { RunShell, IN_APP } from './run.js?v=k80';
-import { engineSwitch } from './nav.js?v=k80';
-import { CASES, PROCEEDING, COURT, SPEAKERS, NO_STARS, EMPTY_ROOM, KIND_NOTES } from './storycases.js?v=k80';
-import { buildCourt, COURT_CSS } from './storycourt.js?v=k80';
+import { RunShell, IN_APP } from './run.js?v=k81';
+import { CASES, PROCEEDING, COURT, SPEAKERS, NO_STARS, EMPTY_ROOM, KIND_NOTES } from './storycases.js?v=k81';
+import { buildCourt, COURT_CSS } from './storycourt.js?v=k81';
 // the leaderboard, when there is one (board.js; nothing shows while there is not)
-import { boardUrl, groupCode, submitRun, fetchBoard, savedInitials } from './board.js?v=k80';
+import { boardUrl, groupCode, submitRun, fetchBoard, savedInitials } from './board.js?v=k81';
 
 const SAVE_KEY = 'lk-story';
 // the room the title plays (main.js builds the same one at boot: api.bootRoom)
@@ -413,7 +412,7 @@ export class Story {
     document.title = PROCEEDING.title;
     this.showSplash();
     // ?case=<id> opens straight on that case's hearing, if it is unsealed:
-    // what the other engine's link carries (nav.js), so going back and
+    // what the engine setting carries to the other engine (nav.js), so going back and
     // forth lands on the same level and not on the title
     const want = new URLSearchParams(location.search).get('case');
     const wi = want ? this.cases.findIndex((c) => c.id === want) : -1;
@@ -508,8 +507,6 @@ export class Story {
     // the picture, unless it has failed to load once (then, and under
     // ?title=live, the room plays itself behind the caption instead)
     const art = !TITLE_LIVE && !this.artFailed;
-    // the other engine's title (nav.js); a ?case= the page was opened with is not carried back
-    const sw = engineSwitch({ case: null });
     this.show(`${art ? `<div class="st-art"><img alt="" src="${TITLE_ART.src}"><div class="st-art-dot" style="left:${(TITLE_ART.dot[0] / TITLE_ART.w) * 100}%;top:${(TITLE_ART.dot[1] / TITLE_ART.h) * 100}%"></div></div><div class="st-art-scrim"></div>` : ''}
       <div class="st-sp st-sp-top">
         <div class="st-court">${COURT.name.toUpperCase()} &middot; ${COURT.division.toUpperCase()} &middot; ${COURT.dept.toUpperCase()}</div>
@@ -521,7 +518,7 @@ export class Story {
         <button class="st-sp-go" id="st-go">${go[0]}<small>${go[1]}</small></button>
         <div class="st-foot">${nc || !begun ? '<button class="st-btn dim sm" id="st-dk">The docket</button>' : ''}
           <button class="st-btn dim sm" id="st-career">Career</button><button class="st-btn dim sm" id="st-free">Free Play</button>${IN_APP ? '' : '<button class="st-btn dim sm" id="st-lab">Cat Lab</button>'}</div>
-        <a class="st-cred" href="credits.html">Credits</a>${IN_APP ? '' : `<a class="st-cred" id="st-eng" href="${sw.href}">Engine ${sw.here} &middot; try ${sw.there} &#9656;</a>`}
+        <a class="st-cred" href="credits.html">Credits</a>
       </div>`);
     this.screen = 'splash';
     cueLoop('murmur', false);

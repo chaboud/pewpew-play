@@ -31,6 +31,16 @@
              display: flex; align-items: center; justify-content: center;
              touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
   #panhand:active { cursor: grabbing; border-color: #53c8d8; color: #53c8d8; }
+  #gear { left: 166px; }
+  body.game #gear { display: none; } /* a run's pause menu opens the panel */
+  #panel { position: fixed; top: calc(env(safe-area-inset-top, 8px) + 54px); right: 10px; z-index: 6;
+           width: 230px; padding: 12px 14px; border-radius: 12px; border: 1px solid #3a3644;
+           background: rgba(24,21,32,0.94); color: #cfd4e6; font: 500 12px system-ui, sans-serif; display: none; }
+  #panel.open { display: block; }
+  #panel h3 { margin: 0 0 8px; font-size: 11px; letter-spacing: 0.14em; color: #9ad; }
+  #panel label { display: block; margin: 8px 0 2px; }
+  #panel .row { display: flex; align-items: center; gap: 8px; }
+  #panel .note { margin-top: 8px; color: #8a8798; font-size: 10px; }
   #picks { position: fixed; right: 10px; top: calc(env(safe-area-inset-top, 8px) + 4px); z-index: 5; display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
   #picks select { max-width: 46vw; background: rgba(36,31,49,0.9); color: #cfd4e6; border: 1px solid #3a3644; border-radius: 8px; padding: 5px; font: 600 12px system-ui, sans-serif; }
   #stats { position: fixed; left: 10px; right: 10px; bottom: calc(33vh * 0.5 + 8px); text-align: center; pointer-events: none;
@@ -46,6 +56,11 @@
 <canvas id="scene"></canvas>
 <button id="reset" class="ctl" aria-label="Rebuild the room">&#8634;</button>
 <button id="toss" class="ctl" aria-label="Toss the cat back in">&#128008;</button>
+<button id="gear" class="ctl" aria-label="Settings">&#9881;</button>
+<div id="panel">
+  <h3>SETTINGS</h3>
+  <div class="note">Engine B draws with Engine A's graphics settings and has none of its own yet: change them on A.</div>
+</div>
 <div id="picks">
   <select id="room" aria-label="Room"></select>
   <select id="engine" aria-label="Render engine"></select>
@@ -59,7 +74,7 @@
 <div id="stats"></div>
 <div id="pad"><div id="thumb"></div></div>
 <div id="panhand" aria-label="Drag to pan the view">&#10021;</div>
-<script src="fpsmeter.js?v=k80"></script>
+<script src="fpsmeter.js?v=k81"></script>
 <script type="importmap">
 {"imports":{
   "three": "./vendor/three.module.min.js",
@@ -67,6 +82,6 @@
   "postprocessing": "./vendor/pp-stub.js"
 }}
 </script>
-<script type="module" src="engine/app/main.js?v=k80"></script>
+<script type="module" src="engine/app/main.js?v=k81"></script>
 </body>
 </html>

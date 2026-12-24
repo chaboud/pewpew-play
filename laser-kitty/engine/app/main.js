@@ -8,14 +8,14 @@
 // shipping viewer's own modules (story.js, career.js, run.js), unchanged:
 // they talk to a viewer through an `api` object and four per-frame calls,
 // and this file gives them the same contract main.js does (see GAME below).
-import { loadCore, SimHost } from './sim.js?v=k80';
-import { RoomCamera } from './camera.js?v=k80';
-import { LaserInput, bindLook } from './input.js?v=k80';
-import { Attract } from './attract.js?v=k80';
-import { Sound } from './sound.js?v=k80';
-import { createEngine, ENGINES } from '../engines.js?v=k80';
-import { ROW, F, CLS, EV, evType, evChain, evProp } from '../seam.js?v=k80';
-import { mountNav } from '../../nav.js?v=k80';
+import { loadCore, SimHost } from './sim.js?v=k81';
+import { RoomCamera } from './camera.js?v=k81';
+import { LaserInput, bindLook } from './input.js?v=k81';
+import { Attract } from './attract.js?v=k81';
+import { Sound } from './sound.js?v=k81';
+import { createEngine, ENGINES } from '../engines.js?v=k81';
+import { ROW, F, CLS, EV, evType, evChain, evProp } from '../seam.js?v=k81';
+import { mountNav, mountEngineSetting } from '../../nav.js?v=k81';
 
 // the app's room table: engine-neutral art hints a frontend may use.
 // (Rooms 10-12 keep theirs in rooms/*.js, which the app cannot import: see
@@ -92,7 +92,7 @@ const engineOpts = {
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('scene');
-const lk = await loadCore(new URL('../../lk_core.wasm?v=k80', import.meta.url));
+const lk = await loadCore(new URL('../../lk_core.wasm?v=k81', import.meta.url));
 const sim = new SimHost(lk);
 const cam = new RoomCamera();
 const input = new LaserInput($('pad'), $('thumb'), cam, { padScale: shipped.padScale });
@@ -176,14 +176,22 @@ if (PLAY_MODE) {
   };
   // loaded on demand: Free Play fetches neither mode, Career never fetches the courtroom
   if (qs.has('story')) {
-    const { Story } = await import('../../story.js?v=k80');
+    const { Story } = await import('../../story.js?v=k81');
     game = new Story(api);
   } else {
-    const { Career } = await import('../../career.js?v=k80');
+    const { Career } = await import('../../career.js?v=k81');
     game = new Career(api);
   }
 } else {
-  mountNav({ left: '114px', place: () => ({ room: cfg.room | 0, cats: cfg.cats | 0 }) }); // after reset + toss
+  mountNav({ left: '114px' }); // after reset + toss
+}
+// The settings panel: this engine has no settings of its own (it reads the
+// shipping viewer's), so the panel holds one row, which engine to be on
+// (nav.js). A run's pause menu opens it by its id, as it does over there.
+{
+  const panel = $('panel');
+  $('gear').addEventListener('click', () => panel.classList.toggle('open'));
+  mountEngineSetting(panel, () => (PLAY_MODE ? game?.shell?.host?.place?.() || {} : { room: cfg.room | 0, cats: cfg.cats | 0 }));
 }
 
 // --- the fixed-tick loop ---------------------------------------------------
