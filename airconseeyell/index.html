@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0d1b33">
+<meta name="robots" content="noindex">
+<title>Air Con See Yell</title>
+  <script type="module" crossorigin src="./assets/index-D092ljUF.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DdLvtuFc.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="marks"></div>
+<div id="hud" hidden>
+  <div id="dials"><div><b id="speed">0</b><i>km/h</i></div><div><b id="height">0</b><i>m</i></div><div><b id="course">000</b><i>°</i></div></div>
+  <div id="run" hidden><div id="runname"></div><div id="bar"><i></i></div><div id="runline"></div></div>
+  <div id="say" role="status"></div>
+  <nav id="tools"><button data-do="con" title="Keep this ribbon (K)"><b>CON</b><span>keep ribbon</span></button><button data-do="see" title="Ribbons (O)"><b>SEE</b><span>ribbons</span></button><button data-do="yell" title="Leave a message here (Y)"><b>YELL</b><span>leave a note</span></button><button data-do="menu" title="Menu (Esc)" aria-label="menu"><b>≡</b></button></nav>
+  <div id="stick" class="touch"><div id="knob"></div></div>
+  <div id="pads" class="touch"><button data-hold="fire">FIRE</button><button data-hold="brake">SLOW</button><button data-hold="boost">BOOST</button></div>
+  <button id="stopwatch" hidden>Back to flying</button>
+</div>
+<section id="panel" hidden><div id="sheet"></div></section>
+<section id="cover"><div>
+  <h1><span class="air">Air</span><span class="con">Con</span><span class="see">See</span><span class="yell">Yell</span></h1>
+  <p class="tag">Leave your mark on the sky.</p>
+  <div id="places"></div>
+  <p id="wait" role="status"></p>
+  <p class="keys">Arrows or WASD steer · Q E roll · Shift boost · X slow · Space fire · K keep ribbon · Y leave a note</p>
+  <p id="credit"></p>
+</div></section>
+</body>
+</html>
