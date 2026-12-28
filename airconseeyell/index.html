@@ -6,14 +6,15 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0d1b33">
 <meta name="robots" content="noindex">
 <title>Air Con See Yell</title>
-  <script type="module" crossorigin src="./assets/index-Ds65bRRG.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CQDSQOHn.css">
+  <script type="module" crossorigin src="./assets/index-HWd52var.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BiV-02eF.css">
 </head>
 <body>
 <canvas id="view"></canvas>
 <div id="marks"></div>
 <div id="hud" hidden>
-  <div id="dials"><div><b id="speed">0</b><i>km/h</i></div><div><b id="height">0</b><i>m</i></div><div><b id="course">000</b><i>°</i></div><div class="forreal"><b id="power">0</b><i>% power</i></div><div class="forreal"><b id="gee">1.0</b><i>g<em id="most"></em></i></div><div class="forreal"><b id="aoa">0</b><i>° angle of attack</i></div></div>
+  <canvas id="six" aria-hidden="true"></canvas>
+  <div id="dials"><div class="plain"><b id="speed">0</b><i>km/h</i></div><div class="plain"><b id="height">0</b><i>m</i></div><div class="plain"><b id="course">000</b><i>°</i></div><div class="forreal plain"><b id="power">0</b><i>% power</i></div><div class="forreal"><b id="gee">1.0</b><i>g<em id="most"></em></i></div><div class="forreal"><b id="aoa">0</b><i>° angle of attack</i></div></div>
   <div id="guide" hidden></div>
   <div id="stall" hidden>STALL</div>
   <div id="run" hidden><div id="runname"></div><div id="bar"><i></i></div><div id="runline"></div></div>
@@ -24,6 +25,7 @@
   <div id="pads" class="touch"><button data-hold="fire">FIRE</button><button data-hold="brake">SLOW</button><button data-hold="boost">BOOST</button></div>
   <div id="lever" aria-label="throttle"><b></b></div>
   <div id="rudder" aria-label="rudder"><b></b></div>
+  <button id="ahead" hidden title="Look ahead again"><i></i>Look ahead</button>
   <button id="stopwatch" hidden>Back to flying</button>
 </div>
 <section id="panel" hidden><div id="sheet"></div></section>
