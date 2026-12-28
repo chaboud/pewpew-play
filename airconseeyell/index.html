@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0d1b33">
 <meta name="robots" content="noindex">
 <title>Air Con See Yell</title>
-  <script type="module" crossorigin src="./assets/index-CZ5aALr4.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BiV-02eF.css">
+  <script type="module" crossorigin src="./assets/index-DhUSAXfO.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DJxZTfPM.css">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -28,6 +28,7 @@
   <button id="ahead" hidden title="Look ahead again"><i></i>Look ahead</button>
   <button id="stopwatch" hidden>Back to flying</button>
 </div>
+<section id="globe" hidden aria-label="Trails"></section>
 <section id="panel" hidden><div id="sheet"></div></section>
 <section id="cover"><div>
   <h1><span class="air">Air</span><span class="con">Con</span><span class="see">See</span><span class="yell">Yell</span></h1>
@@ -35,10 +36,12 @@
   <div id="setup"></div>
   <form id="seek"><input id="where" type="search" enterkeyhint="go" autocomplete="off" maxlength="200" placeholder="Any address or place on Earth" aria-label="Any address or place on Earth"><button>Fly there</button></form>
   <div id="found"></div>
+  <button id="world" type="button"><b>See every trail on Earth</b><small>zoom out, look round, pick one</small></button>
   <div id="places"></div>
   <p id="wait" role="status"></p>
   <p class="keys">Arrows or WASD steer · Q E roll · Shift boost · X slow · Space fire · K keep ribbon · Y leave a note</p>
   <p id="credit"></p>
 </div></section>
+<div id="veil" hidden></div>
 </body>
 </html>
