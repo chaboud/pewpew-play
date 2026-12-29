@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0d1b33">
 <meta name="robots" content="noindex">
 <title>Air Con See Yell</title>
-  <script type="module" crossorigin src="./assets/index-D_HOWBfl.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Bf7jm3mo.css">
+  <script type="module" crossorigin src="./assets/index-CNQAbA8Q.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-D_TmC49L.css">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -30,12 +30,15 @@
   <button id="ahead" hidden title="Look ahead again"><i></i>Look ahead</button>
   <button id="stopwatch" hidden>Back to flying</button>
 </div>
+<div id="prof" hidden><pre></pre><button type="button">Copy the log</button></div>
 <section id="globe" hidden aria-label="Trails"></section>
 <section id="panel" hidden><div id="sheet"></div></section>
 <section id="cover"><div>
   <h1><span class="air">Air</span><span class="con">Con</span><span class="see">See</span><span class="yell">Yell</span></h1>
   <div id="aloft"><h2>Where and what</h2><button id="stay" type="button">Keep flying</button></div>
-  <p class="tag">Leave your mark on the sky.</p>
+  <div class="under"><p class="tag">Leave your mark on the sky.</p><button id="more" type="button" aria-label="Menu: picture, sound, the log"><i></i><i></i><i></i></button></div>
+  <button id="begin" type="button"><b>Start flying</b><small>over the Golden Gate, behind this</small></button>
+  <div id="ended" hidden role="status"><p><b>The last run ended by itself.</b> This phone or browser stopped it. <span></span></p><div class="pair_"><button type="button" data-on="1">Go on from there</button><button type="button" data-log="1">Copy its log</button></div></div>
   <div id="setup"></div>
   <h3>Where to</h3>
   <form id="seek"><input id="where" type="search" enterkeyhint="go" autocomplete="off" maxlength="200" placeholder="An address or a place" aria-label="Any address or place on Earth"><button>Fly there</button></form>
