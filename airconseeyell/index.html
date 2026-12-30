@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#0d1b33">
 <meta name="robots" content="noindex">
 <title>Air Con See Yell</title>
-  <script type="module" crossorigin src="./assets/index-CVlvU-Y7.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DJEVEtbO.css">
+  <script type="module" crossorigin src="./assets/index-w3iOZAua.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Hyf29qwz.css">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -18,7 +18,8 @@
   <div id="guide" hidden></div>
   <div id="side">
     <div id="dials"><div class="plain"><b id="speed">0</b><i>kt</i></div><div class="plain"><b id="height">0</b><i>ft</i></div><div class="plain"><b id="course">000</b><i>°</i></div><div class="forreal plain"><b id="power">0</b><i>% power</i></div><div class="forreal"><b id="gee">1.0</b><i>g<em id="most"></em></i></div><div class="forreal"><b id="aoa">0</b><i>° <span class="long">angle of attack</span><span class="short">alpha</span></i></div><div hidden><b id="fuel"></b><i>% fuel</i></div></div>
-    <div id="run" hidden><div id="runname"></div><div id="bar"><i></i></div><div id="runline"></div></div>
+    <div id="run" hidden><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2.5l7.5 18-7.5-4-7.5 4z" fill="#ffc42e" stroke="#0d1b33" stroke-width="1.2" stroke-linejoin="round"/></svg><div id="runname"></div><div id="bar"><i></i></div><div id="runline"></div></div>
+    <button id="way" type="button" hidden title="Where you are bound: change it"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M12 2.5l7.5 18-7.5-4-7.5 4z" fill="#ffc42e" stroke="#0d1b33" stroke-width="1.2" stroke-linejoin="round"/></svg><span></span></button>
     <div id="alerts" role="status"><b id="stall" class="bad" hidden>STALL</b><b id="thin" hidden></b><b id="warn"></b></div>
   </div>
   <div id="say" role="status"></div>
@@ -40,11 +41,14 @@
   <div id="ended" hidden role="status"><p><b>The last run ended by itself.</b> This phone or browser stopped it. <span></span></p><div class="pair_"><button type="button" data-on="1">Go on from there</button><button type="button" data-log="1">Copy its log</button></div></div>
   <div id="setup"></div>
   <h3>Where to</h3>
+  <div id="picks" class="pair" role="group" aria-label="What a place you pick is for"><button type="button" data-way="0">Start there</button><button type="button" data-way="1">Waypoint</button></div>
+  <div id="ways" hidden></div>
   <form id="seek"><input id="where" type="search" enterkeyhint="go" autocomplete="off" maxlength="200" placeholder="An address or a place" aria-label="Any address or place on Earth"><button>Find</button></form>
   <p id="wait" role="status"></p>
   <div id="found"></div>
   <details id="monuments" hidden><summary><b>Monuments</b><small>the ones built by hand, anywhere on Earth</small></summary><div></div></details>
   <div id="places"></div>
+  <div hidden><h3>Tours</h3><div id="tours"></div></div>
   <p class="keys">Arrows or WASD steer · Q E roll · Shift boost · X slow · Space fire · K keep ribbon · Y leave a note</p>
   <p id="credit"></p>
 </div></section>
