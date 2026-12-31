@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#ffd21f" />
   <title>BrikFlip toss test</title>
-  <script type="module" crossorigin src="./assets/index-Vh0lmFKa.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CpKo2zvL.css">
+  <script type="module" crossorigin src="./assets/index-D6P_DAQJ.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Cs5r5_bB.css">
 </head>
 <body>
   <main>
@@ -19,7 +19,7 @@
       <label class="film"><input type="checkbox" id="film" checked /> Film it with the
         <select id="facing" aria-label="Which camera"><option value="environment">back camera</option><option value="user">front camera</option></select>
       </label>
-      <p>Low, over a bed or a sofa. One toss at a time.</p>
+      <p>Low, over a bed or a sofa. Filmed tosses rebuild the room: turn the lights up, and go end over end for the best view.</p>
     </section>
 
     <section id="result" hidden>
@@ -30,9 +30,11 @@
         <h2>How many did it really do?</h2>
         <div id="truth" class="row"></div>
       </div>
-      <canvas id="replay" role="img" aria-label="The phone's motion, drawn from its sensors at a quarter of the speed"></canvas>
-      <video id="clip" playsinline muted loop controls hidden></video>
-      <button id="saveclip" hidden>Save this clip</button>
+      <div id="view"></div>
+      <div class="row" id="clipbuttons" hidden>
+        <button id="saveclip">Save this clip</button>
+        <button id="sendtoss">Send this toss with its video</button>
+      </div>
       <dl id="facts"></dl>
     </section>
 
