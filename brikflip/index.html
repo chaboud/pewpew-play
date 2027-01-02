@@ -6,8 +6,8 @@
   <meta name="robots" content="noindex, nofollow" />
   <meta name="theme-color" content="#ffd21f" />
   <title>BrikFlip toss test</title>
-  <script type="module" crossorigin src="./assets/index-g5X9a9vK.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CG_ZORTj.css">
+  <script type="module" crossorigin src="./assets/index-BqoHL3YR.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-RyUHe3DP.css">
 </head>
 <body>
   <main>
@@ -31,9 +31,14 @@
         <div id="truth" class="row"></div>
       </div>
       <div id="view"></div>
-      <div class="row" id="clipbuttons" hidden>
+      <div class="row" id="clipbuttons">
+        <button id="savemotion">Save the motion</button>
         <button id="saveclip">Save this clip</button>
-        <button id="sendtoss">Send this toss and its video (zip)</button>
+        <button id="sendtoss" class="wide">Send this toss and its video (zip)</button>
+      </div>
+      <div id="otherways" hidden>
+        <p class="small">Did it not arrive? Two other ways:</p>
+        <div class="row"><span id="downloadzip"></span> <button id="sendtwo">Send as two files</button></div>
       </div>
       <dl id="facts"></dl>
     </section>
